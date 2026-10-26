@@ -102,7 +102,7 @@ export default function EventRegister() {
   const { lang, t } = useLanguage();
   const { data: event, isLoading: eventLoading, error: eventError } = useEvent(slug ?? "");
   const { data: rawTiers = [] } = useTicketTiers(event?.id);
-  const { data: services = [] } = useEventServices(event?.id);
+  const { data: services = [], refetch: refetchServices } = useEventServices(event?.id);
 
   // Fetch real-time availability via RPC (capacity/sold/remaining/is_sold_out)
   const [availability, setAvailability] = useState<Array<{ tier_id: string; tier_name: string; capacity: number | null; sold: number; remaining: number | null; is_sold_out: boolean }>>([]);
@@ -550,9 +550,15 @@ export default function EventRegister() {
   };
 
   const toggleAttendeeService = (index: number, serviceId: string) => {
+    const svcInfo = services.find(s => s.id === serviceId);
+    if (svcInfo?.is_sold_out) return;
     setAttendees(prev => {
       const updated = [...prev];
       const newSet = new Set(updated[index].selectedServiceIds);
+      if (!newSet.has(serviceId) && svcInfo && svcInfo.remaining !== null) {
+        const taken = prev.filter(a => a.selectedServiceIds.has(serviceId)).length;
+        if (taken >= svcInfo.remaining) return prev;
+      }
       if (newSet.has(serviceId)) {
         newSet.delete(serviceId);
       } else {
@@ -1317,9 +1323,20 @@ export default function EventRegister() {
                     <div className="rounded-lg border border-border bg-card p-4">
                       <div className="space-y-2">
                         {services.map(svc => (
-                          <div key={svc.id} className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-sm opacity-60">
-                            <span className="flex-1 text-muted-foreground">{tr(svc.translations as Record<string, any> | null, lang, "name", svc.name)}</span>
-                            <span className="font-medium text-muted-foreground">€{Number(svc.price).toFixed(2)}</span>
+                          <div key={svc.id} className={`flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-sm opacity-60${svc.is_sold_out ? " cursor-not-allowed" : ""}`}>
+                            <span className="flex-1 text-muted-foreground">
+                              {tr(svc.translations as Record<string, any> | null, lang, "name", svc.name)}
+                              {!svc.is_sold_out && svc.remaining !== null && svc.remaining <= 5 && (
+                                <span className="block text-xs text-muted-foreground">
+                                  {lang === "hr" ? `Još ${svc.remaining} mjesta` : `${svc.remaining} spots left`}
+                                </span>
+                              )}
+                            </span>
+                            {svc.is_sold_out ? (
+                              <span className="text-xs font-semibold text-destructive">{lang === "hr" ? "Rasprodano" : "Sold out"}</span>
+                            ) : (
+                              <span className="font-medium text-muted-foreground">€{Number(svc.price).toFixed(2)}</span>
+                            )}
                           </div>
                         ))}
                       </div>
@@ -1337,21 +1354,36 @@ export default function EventRegister() {
                           <div className="space-y-2">
                             {services.map(svc => {
                               const checked = att.selectedServiceIds.has(svc.id);
+                              const takenCount = attendees.filter(a => a.selectedServiceIds.has(svc.id)).length;
+                              const capReached = svc.remaining !== null && takenCount >= svc.remaining;
+                              const disabled = svc.is_sold_out || (!checked && capReached);
                               return (
                                 <label
                                   key={svc.id}
-                                  className={`flex cursor-pointer items-center gap-3 rounded-md border px-3 py-2 text-sm transition-colors ${
-                                    checked ? "border-primary bg-primary/5" : "border-border hover:border-muted-foreground/30"
+                                  className={`flex items-center gap-3 rounded-md border px-3 py-2 text-sm transition-colors ${
+                                    disabled ? "cursor-not-allowed opacity-60 border-border" : checked ? "cursor-pointer border-primary bg-primary/5" : "cursor-pointer border-border hover:border-muted-foreground/30"
                                   }`}
                                 >
                                   <input
                                     type="checkbox"
                                     checked={checked}
-                                    onChange={() => toggleAttendeeService(idx, svc.id)}
+                                    disabled={disabled}
+                                    onChange={() => { if (!disabled || checked) toggleAttendeeService(idx, svc.id); }}
                                     className="h-4 w-4 rounded border-input text-primary accent-primary"
                                   />
-                                  <span className="flex-1 text-foreground">{tr(svc.translations as Record<string, any> | null, lang, "name", svc.name)}</span>
-                                  <span className="font-medium text-primary">€{Number(svc.price).toFixed(2)}</span>
+                                  <span className="flex-1 text-foreground">
+                                    {tr(svc.translations as Record<string, any> | null, lang, "name", svc.name)}
+                                    {!svc.is_sold_out && svc.remaining !== null && svc.remaining <= 5 && (
+                                      <span className="block text-xs text-muted-foreground">
+                                        {lang === "hr" ? `Još ${svc.remaining} mjesta` : `${svc.remaining} spots left`}
+                                      </span>
+                                    )}
+                                  </span>
+                                  {svc.is_sold_out ? (
+                                    <span className="text-xs font-semibold text-destructive">{lang === "hr" ? "Rasprodano" : "Sold out"}</span>
+                                  ) : (
+                                    <span className="font-medium text-primary">€{Number(svc.price).toFixed(2)}</span>
+                                  )}
                                 </label>
                               );
                             })}
