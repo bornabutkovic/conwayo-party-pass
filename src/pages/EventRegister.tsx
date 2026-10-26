@@ -876,6 +876,16 @@ export default function EventRegister() {
       // Don't auto-redirect to Stripe — user clicks PAY NOW on OrderConfirmation
     } catch (err: any) {
       const message = err.message ?? "Registration failed";
+      if (String(message).includes("SERVICE_FULL")) {
+        toast({
+          title: lang === "hr"
+            ? "Jedna od odabranih radionica se upravo popunila. Osvježite stranicu i odaberite drugu."
+            : "One of the selected workshops just filled up. Please refresh and choose another.",
+          variant: "destructive",
+        });
+        refetchServices();
+        return;
+      }
       toast({ title: message.includes("TIER_DEPENDENCY") ? message : "Registration failed", description: message.includes("TIER_DEPENDENCY") ? undefined : message, variant: "destructive" });
     } finally {
       setSubmitting(false);
