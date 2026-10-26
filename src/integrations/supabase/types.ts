@@ -3364,6 +3364,19 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_apply_attendee_discount: {
+        Args: {
+          p_attendee_id: string
+          p_code: string
+          p_force?: boolean
+          p_order_id: string
+        }
+        Returns: Json
+      }
+      admin_apply_order_discount: {
+        Args: { p_code: string; p_force?: boolean; p_order_id: string }
+        Returns: Json
+      }
       admin_attendee_service_options: {
         Args: { p_attendee_id: string }
         Returns: Json
@@ -3404,6 +3417,10 @@ export type Database = {
       }
       admin_request_order_quote: { Args: { p_order_id: string }; Returns: Json }
       admin_resend_ticket: { Args: { p_attendee_id: string }; Returns: Json }
+      apply_attendee_discount: {
+        Args: { p_attendee_id: string; p_code: string; p_order_id: string }
+        Returns: Json
+      }
       apply_order_discount: {
         Args: { p_code: string; p_order_id: string }
         Returns: Json
