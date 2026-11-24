@@ -107,6 +107,19 @@ const translations = {
   "register.lastName": { hr: "Prezime", en: "Last Name" },
   "register.email": { hr: "Email", en: "Email" },
   "register.contactPhone": { hr: "Kontakt telefon", en: "Contact Phone" },
+  "register.notificationCcEmail": { hr: "Dodatna e-mail adresa za obavijesti", en: "Additional e-mail address for notifications" },
+  "register.notificationCcEmailHelp": {
+    hr: "Na ovu adresu poslat ćemo kopiju potvrde rezervacije i ulaznice",
+    en: "We will send a copy of the booking confirmation and ticket to this address",
+  },
+  "register.notificationCcEmailError": {
+    hr: "Unesite jednu ispravnu e-mail adresu.",
+    en: "Please enter a single valid e-mail address.",
+  },
+  "register.companyLockedNote": {
+    hr: "Podaci preuzeti iz baze. Za izmjenu kontaktirajte organizatora.",
+    en: "Details loaded from our database. Contact the organizer to change them.",
+  },
   "register.additionalOptions": {
     hr: "Dodatne opcije za ovog sudionika:",
     en: "Additional options for this attendee:",

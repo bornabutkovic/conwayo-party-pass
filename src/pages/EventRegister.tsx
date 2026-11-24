@@ -15,7 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/hooks/use-toast";
-import { Loader2, Building2, UserIcon, CreditCard, Plus, Minus, CheckCircle2, LogIn, CalendarDays, MapPin } from "lucide-react";
+import { Loader2, Building2, UserIcon, CreditCard, Plus, Minus, CheckCircle2, LogIn, CalendarDays, MapPin, Lock } from "lucide-react";
 import { Link } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { OrderConfirmation } from "@/components/event/OrderConfirmation";
@@ -95,6 +95,21 @@ interface SuccessData {
   isFree?: boolean;
 }
 
+const CC_EMAIL_RE = /^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/;
+
+/** Croatian OIB checksum (ISO 7064 MOD 11,10) — soft hint only. */
+function isValidHrOib(oib: string): boolean {
+  if (!/^\d{11}$/.test(oib)) return false;
+  let a = 10;
+  for (let i = 0; i < 10; i++) {
+    a = (a + Number(oib[i])) % 10;
+    if (a === 0) a = 10;
+    a = (a * 2) % 11;
+  }
+  const check = (11 - a) % 10;
+  return check === Number(oib[10]);
+}
+
 export default function EventRegister() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
@@ -160,6 +175,12 @@ export default function EventRegister() {
 
   // Contact phone (shared)
   const [contactPhone, setContactPhone] = useState("");
+  const [notificationCcEmail, setNotificationCcEmail] = useState("");
+  const [notificationCcEmailError, setNotificationCcEmailError] = useState(false);
+  // Company OIB lookup: values auto-filled from our database (null = nothing locked)
+  const [oibLookupLoading, setOibLookupLoading] = useState(false);
+  const [oibAutoFilled, setOibAutoFilled] = useState<null | { oib: string; name: string; street: string; city: string; postalCode: string; countryCode: string; countryName: string }>(null);
+  const oibLookupLoggedRef = useRef(false);
 
   // Billing form
   const [payerType, setPayerType] = useState<"individual" | "company">("individual");
@@ -235,8 +256,62 @@ export default function EventRegister() {
       if (s.countryCode) setCountryCode(s.countryCode);
       if (s.countryName) setCountryName(s.countryName);
       if (s.contactPhone) setContactPhone(s.contactPhone);
+      if (s.notificationCcEmail) setNotificationCcEmail(s.notificationCcEmail);
     } catch { /* ignore corrupt data */ }
   }, [slug]);
+
+  // ── Company OIB lookup (auto-fill from our database) ──
+  useEffect(() => {
+    if (payerType !== "company" || !event?.id) return;
+    const oib = companyOib.trim();
+    // OIB changed after an auto-fill → unlock and clear only auto-filled values
+    if (oibAutoFilled && oibAutoFilled.oib !== oib) {
+      const af = oibAutoFilled;
+      setCompanyName(v => (v === af.name ? "" : v));
+      setStreet(v => (v === af.street ? "" : v));
+      setCity(v => (v === af.city ? "" : v));
+      setPostalCode(v => (v === af.postalCode ? "" : v));
+      if (countryCode === af.countryCode) { setCountryCode("HR"); setCountryName("Croatia"); }
+      setOibAutoFilled(null);
+    }
+    if (!/^\d{11}$/.test(oib) || oibAutoFilled?.oib === oib) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setOibLookupLoading(true);
+      try {
+        const { data, error } = await supabase.rpc("lookup_company_by_oib", { p_event_id: event.id, p_oib: oib });
+        if (import.meta.env.DEV && !oibLookupLoggedRef.current) {
+          oibLookupLoggedRef.current = true;
+          console.debug("lookup_company_by_oib response", data);
+        }
+        if (cancelled || error) return;
+        const row: any = Array.isArray(data) ? data[0] : data;
+        if (!row || row.found === false || !row.name) return;
+        const filled = {
+          oib,
+          name: String(row.name ?? ""),
+          street: String(row.address ?? ""),
+          city: String(row.city ?? ""),
+          postalCode: String(row.postal_code ?? ""),
+          countryCode: String(row.country_code || "HR"),
+          countryName: String(row.country_name || COUNTRIES.find(c => c.code === row.country_code)?.name || "Croatia"),
+        };
+        setCompanyName(filled.name);
+        setStreet(filled.street);
+        setCity(filled.city);
+        setPostalCode(filled.postalCode);
+        setCountryCode(filled.countryCode);
+        setCountryName(filled.countryName);
+        setOibAutoFilled(filled);
+      } catch {
+        // silent: keep fields editable
+      } finally {
+        if (!cancelled) setOibLookupLoading(false);
+      }
+    }, 500);
+    return () => { cancelled = true; clearTimeout(timer); setOibLookupLoading(false); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [companyOib, payerType, event?.id]);
 
   // ── Save checkout state to sessionStorage on changes ──
   useEffect(() => {
@@ -249,11 +324,11 @@ export default function EventRegister() {
           selectedServiceIds: Array.from(a.selectedServiceIds),
         })),
         payerType, payerName, companyName, companyOib, billingEmail, poNumber, companyPaymentMethod,
-        street, city, postalCode, countryCode, countryName, contactPhone,
+        street, city, postalCode, countryCode, countryName, contactPhone, notificationCcEmail,
       };
       sessionStorage.setItem(`checkout_state_${slug}`, JSON.stringify(state));
     } catch { /* storage full, ignore */ }
-  }, [slug, ticketQuantities, attendees, payerType, payerName, companyName, companyOib, billingEmail, poNumber, companyPaymentMethod, street, city, postalCode, countryCode, countryName, contactPhone]);
+  }, [slug, ticketQuantities, attendees, payerType, payerName, companyName, companyOib, billingEmail, poNumber, companyPaymentMethod, street, city, postalCode, countryCode, countryName, contactPhone, notificationCcEmail]);
 
   // Close country dropdown on outside click
   useEffect(() => {
@@ -612,6 +687,12 @@ export default function EventRegister() {
       return;
     }
 
+    if (notificationCcEmail.trim() && !CC_EMAIL_RE.test(notificationCcEmail.trim())) {
+      setNotificationCcEmailError(true);
+      toast({ title: t("register.notificationCcEmailError"), variant: "destructive" });
+      return;
+    }
+
     if (payerType === "individual" && !payerName.trim()) {
       toast({ title: "Payer name is required", variant: "destructive" });
       return;
@@ -693,6 +774,7 @@ export default function EventRegister() {
           gdpr_consent_given: true,
           gdpr_consent_at: new Date().toISOString(),
           discount_code: discountCheckStatus === "valid" ? discountCodeInput.trim() : undefined,
+          notification_cc_email: notificationCcEmail.trim(),
         },
       });
 
@@ -1003,6 +1085,7 @@ export default function EventRegister() {
   }
 
   // ── Address fields block ──
+  const addressLocked = payerType === "company" && !!oibAutoFilled;
   const addressFieldsBlock = (
     <div className="space-y-3 mt-3 sm:col-span-2">
       <div>
@@ -1013,9 +1096,10 @@ export default function EventRegister() {
           type="text"
           value={street}
           onChange={e => setStreet(e.target.value)}
+          readOnly={addressLocked} disabled={addressLocked}
           placeholder="Ulica i broj / Street and number"
           required
-          className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+          className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-70 disabled:cursor-not-allowed"
         />
       </div>
       <div className="grid grid-cols-2 gap-3">
@@ -1027,9 +1111,10 @@ export default function EventRegister() {
             type="text"
             value={city}
             onChange={e => setCity(e.target.value)}
+            readOnly={addressLocked} disabled={addressLocked}
             placeholder="Grad / City"
             required
-            className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+            className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-70 disabled:cursor-not-allowed"
           />
         </div>
         <div>
@@ -1040,9 +1125,10 @@ export default function EventRegister() {
             type="text"
             value={postalCode}
             onChange={e => setPostalCode(e.target.value)}
+            readOnly={addressLocked} disabled={addressLocked}
             placeholder="Poštanski broj / ZIP"
             required
-            className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+            className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-70 disabled:cursor-not-allowed"
           />
         </div>
       </div>
@@ -1051,13 +1137,13 @@ export default function EventRegister() {
           {t("register.country")} <span className="text-destructive">*</span>
         </label>
         <div
-          className="w-full border border-input rounded-lg px-3 py-2 text-sm cursor-pointer flex justify-between items-center bg-background text-foreground"
-          onClick={() => setCountryOpen(!countryOpen)}
+          className={`w-full border border-input rounded-lg px-3 py-2 text-sm flex justify-between items-center bg-background text-foreground ${addressLocked ? "opacity-70 cursor-not-allowed" : "cursor-pointer"}`}
+          onClick={() => { if (!addressLocked) setCountryOpen(!countryOpen); }}
         >
           <span>{countryName}</span>
-          <span className="text-muted-foreground">▼</span>
+          {addressLocked ? <Lock className="h-3.5 w-3.5 text-muted-foreground" /> : <span className="text-muted-foreground">▼</span>}
         </div>
-        {countryOpen && (
+        {countryOpen && !addressLocked && (
           <div className="absolute z-50 w-full bg-popover border border-border rounded-lg shadow-xl mt-1">
             <div className="p-2 border-b border-border sticky top-0 bg-popover">
               <input
@@ -1358,8 +1444,8 @@ export default function EventRegister() {
                     <div className="space-y-3">
                       {attendees.map((att, idx) => (
                         <div key={idx} className="rounded-lg border border-border bg-card p-4">
-                          <p className="mb-2 text-sm font-medium text-primary">
-                            {t("register.ticket")} #{idx + 1} — {tr((tiers.find(t2 => t2.id === att.tierId)?.translations ?? null) as Record<string, any> | null, lang, "name", att.tierName)}
+                          <p className="mb-2 text-sm font-medium text-primary break-words">
+                            {t("register.ticket")} #{idx + 1} — {tr((tiers.find(t2 => t2.id === att.tierId)?.translations ?? null) as Record<string, any> | null, lang, "name", att.tierName)}{Array.from(att.selectedServiceIds).map(sid => services.find(sv => sv.id === sid)).filter(Boolean).map(sv => ` + ${tr((sv!.translations ?? null) as Record<string, any> | null, lang, "name", sv!.name)}`).join("")}
                           </p>
                           <div className="space-y-2">
                             {services.map(svc => {
@@ -1459,8 +1545,8 @@ export default function EventRegister() {
                     <div className="space-y-4">
                       {attendees.map((att, idx) => (
                         <div key={idx} className="rounded-lg border border-border bg-card p-4">
-                          <p className="mb-3 text-sm font-medium text-primary">
-                            {t("register.ticket")} #{idx + 1} — {tr((tiers.find(t2 => t2.id === att.tierId)?.translations ?? null) as Record<string, any> | null, lang, "name", att.tierName)}
+                          <p className="mb-3 text-sm font-medium text-primary break-words">
+                            {t("register.ticket")} #{idx + 1} — {tr((tiers.find(t2 => t2.id === att.tierId)?.translations ?? null) as Record<string, any> | null, lang, "name", att.tierName)}{Array.from(att.selectedServiceIds).map(sid => services.find(sv => sv.id === sid)).filter(Boolean).map(sv => ` + ${tr((sv!.translations ?? null) as Record<string, any> | null, lang, "name", sv!.name)}`).join("")}
                           </p>
                           {(() => {
                             const requiredTier = tiers.find(tier => tier.id === tiers.find(t => t.id === att.tierId)?.requires_tier_id);
@@ -1525,13 +1611,39 @@ export default function EventRegister() {
                     </div>
 
                     {/* Shared contact phone */}
-                    <div className="mt-4 max-w-xs">
-                      <Label>{t("register.contactPhone")}</Label>
-                      <Input
-                        value={contactPhone}
-                        onChange={(e) => setContactPhone(e.target.value)}
-                        placeholder="+385..."
-                      />
+                    <div className="mt-4 grid gap-4 md:grid-cols-2">
+                      <div>
+                        <Label>{t("register.contactPhone")}</Label>
+                        <Input
+                          value={contactPhone}
+                          onChange={(e) => setContactPhone(e.target.value)}
+                          placeholder="+385..."
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="notification_cc_email">{t("register.notificationCcEmail")}</Label>
+                        <Input
+                          id="notification_cc_email"
+                          type="email"
+                          value={notificationCcEmail}
+                          onChange={(e) => {
+                            setNotificationCcEmail(e.target.value);
+                            if (notificationCcEmailError) setNotificationCcEmailError(false);
+                          }}
+                          onBlur={() => {
+                            const v = notificationCcEmail.trim();
+                            setNotificationCcEmail(v);
+                            setNotificationCcEmailError(!!v && !CC_EMAIL_RE.test(v));
+                          }}
+                          placeholder={t("register.optional")}
+                          aria-invalid={notificationCcEmailError}
+                        />
+                        {notificationCcEmailError ? (
+                          <p className="mt-1 text-xs text-destructive">{t("register.notificationCcEmailError")}</p>
+                        ) : (
+                          <p className="mt-1 text-xs text-muted-foreground">{t("register.notificationCcEmailHelp")}</p>
+                        )}
+                      </div>
                     </div>
                   </div>
                 )}
@@ -1610,15 +1722,6 @@ export default function EventRegister() {
                     {payerType === "company" && (
                       <>
                         <div className="sm:col-span-2">
-                          <Label htmlFor="company_name">{t("register.companyName")} *</Label>
-                          <Input
-                            id="company_name"
-                            value={companyName}
-                            onChange={(e) => setCompanyName(e.target.value)}
-                            placeholder="Your company legal name"
-                          />
-                        </div>
-                        <div>
                           <Label htmlFor="payer_oib">
                             {countryCode === 'HR' ? 'OIB' : 'VAT ID'}{(countryCode === 'HR' || EU_COUNTRIES.includes(countryCode)) ? ' *' : ''}
                           </Label>
@@ -1637,12 +1740,32 @@ export default function EventRegister() {
                             }}
                             placeholder={countryCode === 'HR' ? "e.g. 12345678901" : "e.g. DE123456789"}
                           />
+                          {oibLookupLoading && (
+                            <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" /></p>
+                          )}
+                          {!oibLookupLoading && countryCode === "HR" && /^\d{11}$/.test(companyOib.trim()) && !isValidHrOib(companyOib.trim()) && (
+                            <p className="mt-1 text-xs text-muted-foreground">{lang === "hr" ? "Provjerite OIB — kontrolna znamenka ne odgovara." : "Please check the OIB — the check digit does not match."}</p>
+                          )}
+                          {addressLocked && (
+                            <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><Lock className="h-3 w-3" />{t("register.companyLockedNote")}</p>
+                          )}
                           {companyOibError && (
                             <p className="mt-1 text-xs text-destructive">{t("register.oibTooLong")}</p>
                           )}
                         </div>
 
-                        {addressFieldsBlock}
+                                                <div className="sm:col-span-2">
+                          <Label htmlFor="company_name">{t("register.companyName")} *</Label>
+                          <Input
+                            id="company_name"
+                            value={companyName}
+                            onChange={(e) => setCompanyName(e.target.value)}
+                            readOnly={addressLocked}
+                            disabled={addressLocked}
+                            placeholder="Your company legal name"
+                          />
+                        </div>
+{addressFieldsBlock}
 
                         <div>
                           <Label htmlFor="billing_email">{t("register.billingEmail")} *</Label>
