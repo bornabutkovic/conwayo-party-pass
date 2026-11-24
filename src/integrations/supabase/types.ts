@@ -165,6 +165,7 @@ export type Database = {
       }
       attendees: {
         Row: {
+          admin_note: string | null
           az_confirmation_claimed_at: string | null
           az_confirmation_fail_reason: string | null
           az_confirmation_failed_at: string | null
@@ -202,6 +203,7 @@ export type Database = {
           whatsapp_id: string | null
         }
         Insert: {
+          admin_note?: string | null
           az_confirmation_claimed_at?: string | null
           az_confirmation_fail_reason?: string | null
           az_confirmation_failed_at?: string | null
@@ -239,6 +241,7 @@ export type Database = {
           whatsapp_id?: string | null
         }
         Update: {
+          admin_note?: string | null
           az_confirmation_claimed_at?: string | null
           az_confirmation_fail_reason?: string | null
           az_confirmation_failed_at?: string | null
@@ -511,6 +514,124 @@ export type Database = {
           },
         ]
       }
+      customer_fee_rules: {
+        Row: {
+          active: boolean
+          applies_to_erp_code: string | null
+          calc_type: string
+          created_at: string
+          customer_id: string
+          erp_code: string | null
+          fee_type: string
+          id: string
+          label: string | null
+          value: number
+        }
+        Insert: {
+          active?: boolean
+          applies_to_erp_code?: string | null
+          calc_type: string
+          created_at?: string
+          customer_id: string
+          erp_code?: string | null
+          fee_type: string
+          id?: string
+          label?: string | null
+          value: number
+        }
+        Update: {
+          active?: boolean
+          applies_to_erp_code?: string | null
+          calc_type?: string
+          created_at?: string
+          customer_id?: string
+          erp_code?: string | null
+          fee_type?: string
+          id?: string
+          label?: string | null
+          value?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_fee_rules_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      customers: {
+        Row: {
+          active: boolean
+          address: string | null
+          bc_customer_no: string | null
+          billing_email: string | null
+          city: string | null
+          contact_name: string | null
+          contact_phone: string | null
+          country_code: string
+          country_name: string | null
+          created_at: string
+          id: string
+          institution_uuid: string
+          name: string
+          notes: string | null
+          oib: string | null
+          payment_terms_code: string | null
+          postal_code: string | null
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          address?: string | null
+          bc_customer_no?: string | null
+          billing_email?: string | null
+          city?: string | null
+          contact_name?: string | null
+          contact_phone?: string | null
+          country_code?: string
+          country_name?: string | null
+          created_at?: string
+          id?: string
+          institution_uuid?: string
+          name: string
+          notes?: string | null
+          oib?: string | null
+          payment_terms_code?: string | null
+          postal_code?: string | null
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          address?: string | null
+          bc_customer_no?: string | null
+          billing_email?: string | null
+          city?: string | null
+          contact_name?: string | null
+          contact_phone?: string | null
+          country_code?: string
+          country_name?: string | null
+          created_at?: string
+          id?: string
+          institution_uuid?: string
+          name?: string
+          notes?: string | null
+          oib?: string | null
+          payment_terms_code?: string | null
+          postal_code?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customers_payment_terms_code_fkey"
+            columns: ["payment_terms_code"]
+            isOneToOne: false
+            referencedRelation: "payment_terms"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
       discount_code_targets: {
         Row: {
           created_at: string
@@ -751,6 +872,7 @@ export type Database = {
           erp_code: string | null
           event_code: string | null
           event_id: string | null
+          fee_category: string | null
           id: string
           name: string
           price: number
@@ -759,6 +881,7 @@ export type Database = {
           sales_start: string | null
           status: string | null
           translations: Json | null
+          visibility: string
         }
         Insert: {
           approval_note?: string | null
@@ -772,6 +895,7 @@ export type Database = {
           erp_code?: string | null
           event_code?: string | null
           event_id?: string | null
+          fee_category?: string | null
           id?: string
           name: string
           price?: number
@@ -780,6 +904,7 @@ export type Database = {
           sales_start?: string | null
           status?: string | null
           translations?: Json | null
+          visibility?: string
         }
         Update: {
           approval_note?: string | null
@@ -793,6 +918,7 @@ export type Database = {
           erp_code?: string | null
           event_code?: string | null
           event_id?: string | null
+          fee_category?: string | null
           id?: string
           name?: string
           price?: number
@@ -801,6 +927,7 @@ export type Database = {
           sales_start?: string | null
           status?: string | null
           translations?: Json | null
+          visibility?: string
         }
         Relationships: [
           {
@@ -819,6 +946,57 @@ export type Database = {
           },
           {
             foreignKeyName: "event_services_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "view_events_full"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      event_upload_tokens: {
+        Row: {
+          created_at: string
+          created_by: string
+          event_id: string
+          expires_at: string
+          file_url: string | null
+          id: string
+          kind: string
+          token: string
+          used_at: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          event_id: string
+          expires_at: string
+          file_url?: string | null
+          id?: string
+          kind: string
+          token: string
+          used_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          event_id?: string
+          expires_at?: string
+          file_url?: string | null
+          id?: string
+          kind?: string
+          token?: string
+          used_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_upload_tokens_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_upload_tokens_event_id_fkey"
             columns: ["event_id"]
             isOneToOne: false
             referencedRelation: "view_events_full"
@@ -876,6 +1054,9 @@ export type Database = {
           program_text: string | null
           rejection_reason: string | null
           required_attendee_fields: string[] | null
+          review_note: string | null
+          review_submitted_at: string | null
+          review_submitted_by: string | null
           short_name: string | null
           slug: string
           start_date: string | null
@@ -940,6 +1121,9 @@ export type Database = {
           program_text?: string | null
           rejection_reason?: string | null
           required_attendee_fields?: string[] | null
+          review_note?: string | null
+          review_submitted_at?: string | null
+          review_submitted_by?: string | null
           short_name?: string | null
           slug: string
           start_date?: string | null
@@ -1004,6 +1188,9 @@ export type Database = {
           program_text?: string | null
           rejection_reason?: string | null
           required_attendee_fields?: string[] | null
+          review_note?: string | null
+          review_submitted_at?: string | null
+          review_submitted_by?: string | null
           short_name?: string | null
           slug?: string
           start_date?: string | null
@@ -1113,6 +1300,24 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      fee_erp_map: {
+        Row: {
+          fee_erp_code: string
+          note: string | null
+          ticket_erp_code: string
+        }
+        Insert: {
+          fee_erp_code: string
+          note?: string | null
+          ticket_erp_code: string
+        }
+        Update: {
+          fee_erp_code?: string
+          note?: string | null
+          ticket_erp_code?: string
+        }
+        Relationships: []
       }
       gdpr_documents: {
         Row: {
@@ -1272,6 +1477,7 @@ export type Database = {
       institutions: {
         Row: {
           address: string
+          bc_enabled: boolean
           bc_generic_customer_id: string | null
           bc_payment_method_bank: string | null
           bc_payment_method_card: string | null
@@ -1293,6 +1499,7 @@ export type Database = {
         }
         Insert: {
           address: string
+          bc_enabled?: boolean
           bc_generic_customer_id?: string | null
           bc_payment_method_bank?: string | null
           bc_payment_method_card?: string | null
@@ -1314,6 +1521,7 @@ export type Database = {
         }
         Update: {
           address?: string
+          bc_enabled?: boolean
           bc_generic_customer_id?: string | null
           bc_payment_method_bank?: string | null
           bc_payment_method_card?: string | null
@@ -1444,6 +1652,57 @@ export type Database = {
           },
         ]
       }
+      mcp_tool_calls: {
+        Row: {
+          args: Json | null
+          client_id: string | null
+          created_at: string
+          duration_ms: number | null
+          error: string | null
+          id: number
+          institution_uuid: string | null
+          new_value: Json | null
+          ok: boolean | null
+          old_value: Json | null
+          role: string | null
+          tool: string
+          user_email: string | null
+          user_id: string | null
+        }
+        Insert: {
+          args?: Json | null
+          client_id?: string | null
+          created_at?: string
+          duration_ms?: number | null
+          error?: string | null
+          id?: never
+          institution_uuid?: string | null
+          new_value?: Json | null
+          ok?: boolean | null
+          old_value?: Json | null
+          role?: string | null
+          tool: string
+          user_email?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          args?: Json | null
+          client_id?: string | null
+          created_at?: string
+          duration_ms?: number | null
+          error?: string | null
+          id?: never
+          institution_uuid?: string | null
+          new_value?: Json | null
+          ok?: boolean | null
+          old_value?: Json | null
+          role?: string | null
+          tool?: string
+          user_email?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       order_item_cancellations: {
         Row: {
           attendee_id: string | null
@@ -1530,6 +1789,8 @@ export type Database = {
           discount_amount: number
           discount_code_id: string | null
           erp_code: string | null
+          fee_for_item_id: string | null
+          fee_rule_id: string | null
           id: string
           item_type: string | null
           order_id: string | null
@@ -1547,6 +1808,8 @@ export type Database = {
           discount_amount?: number
           discount_code_id?: string | null
           erp_code?: string | null
+          fee_for_item_id?: string | null
+          fee_rule_id?: string | null
           id?: string
           item_type?: string | null
           order_id?: string | null
@@ -1564,6 +1827,8 @@ export type Database = {
           discount_amount?: number
           discount_code_id?: string | null
           erp_code?: string | null
+          fee_for_item_id?: string | null
+          fee_rule_id?: string | null
           id?: string
           item_type?: string | null
           order_id?: string | null
@@ -1626,9 +1891,21 @@ export type Database = {
           bc_customer_no: string | null
           bc_invoice_id: string | null
           bc_invoice_number: string | null
+          bc_quote_created_at: string | null
           bc_quote_number: string | null
           bc_quote_number_history: Json
           bc_quote_requested_at: string | null
+          bc_quote_revision: number
+          bc_quote_send_mode: string
+          bc_quote_sent_at: string | null
+          bc_quote_sent_number: string | null
+          bc_quote_sent_revision: number | null
+          bc_quote_source: string | null
+          bc_quote_total: number | null
+          bc_quote_verified_at: string | null
+          bc_quote_verify_message: string | null
+          bc_quote_verify_payload: Json | null
+          bc_quote_verify_status: string | null
           billing_email: string | null
           card_brand: string | null
           card_country: string | null
@@ -1642,6 +1919,7 @@ export type Database = {
           created_at: string | null
           credit_note_issued_at: string | null
           credit_note_number: string | null
+          customer_id: string | null
           customer_posting_group: string | null
           due_date: string | null
           event_id: string | null
@@ -1653,6 +1931,8 @@ export type Database = {
           id: string
           is_group_order: boolean | null
           lang: string
+          notification_cc_email: string | null
+          notify_ticket: boolean
           order_number: number
           paid_at: string | null
           payer_address: string | null
@@ -1665,6 +1945,7 @@ export type Database = {
           payer_postal_code: string | null
           payer_type: Database["public"]["Enums"]["payer_type"]
           payment_method: string | null
+          payment_terms_code: string | null
           pdf_url: string | null
           po_number: string | null
           profile_id: string | null
@@ -1683,9 +1964,21 @@ export type Database = {
           bc_customer_no?: string | null
           bc_invoice_id?: string | null
           bc_invoice_number?: string | null
+          bc_quote_created_at?: string | null
           bc_quote_number?: string | null
           bc_quote_number_history?: Json
           bc_quote_requested_at?: string | null
+          bc_quote_revision?: number
+          bc_quote_send_mode?: string
+          bc_quote_sent_at?: string | null
+          bc_quote_sent_number?: string | null
+          bc_quote_sent_revision?: number | null
+          bc_quote_source?: string | null
+          bc_quote_total?: number | null
+          bc_quote_verified_at?: string | null
+          bc_quote_verify_message?: string | null
+          bc_quote_verify_payload?: Json | null
+          bc_quote_verify_status?: string | null
           billing_email?: string | null
           card_brand?: string | null
           card_country?: string | null
@@ -1699,6 +1992,7 @@ export type Database = {
           created_at?: string | null
           credit_note_issued_at?: string | null
           credit_note_number?: string | null
+          customer_id?: string | null
           customer_posting_group?: string | null
           due_date?: string | null
           event_id?: string | null
@@ -1710,6 +2004,8 @@ export type Database = {
           id?: string
           is_group_order?: boolean | null
           lang?: string
+          notification_cc_email?: string | null
+          notify_ticket?: boolean
           order_number?: number
           paid_at?: string | null
           payer_address?: string | null
@@ -1722,6 +2018,7 @@ export type Database = {
           payer_postal_code?: string | null
           payer_type: Database["public"]["Enums"]["payer_type"]
           payment_method?: string | null
+          payment_terms_code?: string | null
           pdf_url?: string | null
           po_number?: string | null
           profile_id?: string | null
@@ -1740,9 +2037,21 @@ export type Database = {
           bc_customer_no?: string | null
           bc_invoice_id?: string | null
           bc_invoice_number?: string | null
+          bc_quote_created_at?: string | null
           bc_quote_number?: string | null
           bc_quote_number_history?: Json
           bc_quote_requested_at?: string | null
+          bc_quote_revision?: number
+          bc_quote_send_mode?: string
+          bc_quote_sent_at?: string | null
+          bc_quote_sent_number?: string | null
+          bc_quote_sent_revision?: number | null
+          bc_quote_source?: string | null
+          bc_quote_total?: number | null
+          bc_quote_verified_at?: string | null
+          bc_quote_verify_message?: string | null
+          bc_quote_verify_payload?: Json | null
+          bc_quote_verify_status?: string | null
           billing_email?: string | null
           card_brand?: string | null
           card_country?: string | null
@@ -1756,6 +2065,7 @@ export type Database = {
           created_at?: string | null
           credit_note_issued_at?: string | null
           credit_note_number?: string | null
+          customer_id?: string | null
           customer_posting_group?: string | null
           due_date?: string | null
           event_id?: string | null
@@ -1767,6 +2077,8 @@ export type Database = {
           id?: string
           is_group_order?: boolean | null
           lang?: string
+          notification_cc_email?: string | null
+          notify_ticket?: boolean
           order_number?: number
           paid_at?: string | null
           payer_address?: string | null
@@ -1779,6 +2091,7 @@ export type Database = {
           payer_postal_code?: string | null
           payer_type?: Database["public"]["Enums"]["payer_type"]
           payment_method?: string | null
+          payment_terms_code?: string | null
           pdf_url?: string | null
           po_number?: string | null
           profile_id?: string | null
@@ -1805,6 +2118,13 @@ export type Database = {
             columns: ["attendee_id"]
             isOneToOne: false
             referencedRelation: "attendees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "orders_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
             referencedColumns: ["id"]
           },
           {
@@ -1857,6 +2177,30 @@ export type Database = {
           internal_code?: string | null
           is_active?: boolean | null
           stripe_brand?: string
+        }
+        Relationships: []
+      }
+      payment_terms: {
+        Row: {
+          active: boolean
+          code: string
+          created_at: string
+          description: string | null
+          due_formula: string
+        }
+        Insert: {
+          active?: boolean
+          code: string
+          created_at?: string
+          description?: string | null
+          due_formula: string
+        }
+        Update: {
+          active?: boolean
+          code?: string
+          created_at?: string
+          description?: string | null
+          due_formula?: string
         }
         Relationships: []
       }
@@ -2968,6 +3312,7 @@ export type Database = {
       }
       attendee_invoice_summary: {
         Row: {
+          admin_note: string | null
           attendee_id: string | null
           bc_customer_no: string | null
           bc_invoice_id: string | null
@@ -3364,6 +3709,21 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_add_attendee_to_order: {
+        Args: {
+          p_allow_over_capacity?: boolean
+          p_discount_code?: string
+          p_email: string
+          p_first_name: string
+          p_last_name: string
+          p_order_id: string
+          p_phone?: string
+          p_price?: number
+          p_service_ids?: string[]
+          p_ticket_tier_id: string
+        }
+        Returns: Json
+      }
       admin_apply_attendee_discount: {
         Args: {
           p_attendee_id: string
@@ -3411,12 +3771,60 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_get_order_quote_state: {
+        Args: { p_order_id: string }
+        Returns: Json
+      }
       admin_link_registrations: {
         Args: { p_reason: string; p_user_id: string }
         Returns: Json
       }
-      admin_request_order_quote: { Args: { p_order_id: string }; Returns: Json }
+      admin_override_order_item: {
+        Args: {
+          p_discount_amount?: number
+          p_order_item_id: string
+          p_reason?: string
+          p_unit_price: number
+        }
+        Returns: Json
+      }
+      admin_recalculate_order_fees: {
+        Args: { p_order_id: string }
+        Returns: Json
+      }
+      admin_remove_attendee_service: {
+        Args: {
+          p_force?: boolean
+          p_order_item_id: string
+          p_reason?: string
+          p_release_capacity?: boolean
+        }
+        Returns: Json
+      }
+      admin_replace_attendee_service: {
+        Args: {
+          p_allow_over_capacity?: boolean
+          p_charge_mode?: string
+          p_external_invoice_number?: string
+          p_mark_paid?: boolean
+          p_new_service_id: string
+          p_notify_attendee?: boolean
+          p_order_item_id: string
+          p_reason?: string
+        }
+        Returns: Json
+      }
+      admin_request_order_quote: {
+        Args: { p_force_new?: boolean; p_order_id: string }
+        Returns: Json
+      }
       admin_resend_ticket: { Args: { p_attendee_id: string }; Returns: Json }
+      admin_send_order_quote: { Args: { p_order_id: string }; Returns: Json }
+      admin_set_order_customer: {
+        Args: { p_customer_id: string; p_order_id: string }
+        Returns: Json
+      }
+      admin_upsert_customer: { Args: { p: Json }; Returns: Json }
       apply_attendee_discount: {
         Args: { p_attendee_id: string; p_code: string; p_order_id: string }
         Returns: Json
@@ -3425,12 +3833,21 @@ export type Database = {
         Args: { p_code: string; p_order_id: string }
         Returns: Json
       }
+      apply_order_fees: { Args: { p_order_id: string }; Returns: Json }
       attendee_primary_order_id: {
         Args: { p_attendee_id: string }
         Returns: string
       }
       auth_user_id_by_email: { Args: { p_email: string }; Returns: string }
       auto_complete_past_events: { Args: never; Returns: undefined }
+      bc_quote_verify_result: {
+        Args: { p_http_status: number; p_order_id: string; p_payload: Json }
+        Returns: Json
+      }
+      calc_due_date: {
+        Args: { p_formula: string; p_from?: string }
+        Returns: string
+      }
       calculate_event_status: {
         Args: {
           p_current_status: string
@@ -3453,6 +3870,10 @@ export type Database = {
         | { Args: { p_wa_id: string }; Returns: Json }
         | { Args: { p_ready: boolean; p_wa_id: string }; Returns: Json }
       close_abandoned_voice_sessions: { Args: never; Returns: number }
+      create_event_upload_link: {
+        Args: { p_event_id: string; p_kind: string }
+        Returns: Json
+      }
       create_registration_items: {
         Args: {
           p_attendees: Json
@@ -3480,6 +3901,7 @@ export type Database = {
         }
         Returns: string
       }
+      event_review_checklist: { Args: { p_event_id: string }; Returns: Json }
       expire_stale_orders: { Args: never; Returns: Json }
       find_active_registrations: {
         Args: { p_event_id: string; p_people: Json }
@@ -3596,6 +4018,10 @@ export type Database = {
         Args: { p_event_id: string }
         Returns: boolean
       }
+      jwt_can_write_event_object: {
+        Args: { p_existing: boolean; p_name: string; p_owner: string }
+        Returns: boolean
+      }
       jwt_institution_uuid: { Args: never; Returns: string }
       jwt_is_admin: { Args: never; Returns: boolean }
       jwt_is_coorganizer_of: { Args: { p_event_id: string }; Returns: boolean }
@@ -3608,6 +4034,29 @@ export type Database = {
         Args: { p_force?: boolean; p_reason?: string; p_user_id: string }
         Returns: Json
       }
+      lookup_company_by_oib: {
+        Args: { p_event_id: string; p_oib: string }
+        Returns: Json
+      }
+      mcp_registrant_transcript: {
+        Args: { p_attendee_id: string; p_limit?: number }
+        Returns: Json
+      }
+      mcp_registration_stats: { Args: { p_event_id: string }; Returns: Json }
+      mcp_reminder_candidates: {
+        Args: { p_event_id: string; p_kind: string }
+        Returns: Json
+      }
+      mcp_send_whatsapp_reminders: {
+        Args: {
+          p_event_id: string
+          p_kind: string
+          p_message: string
+          p_wa_ids?: string[]
+        }
+        Returns: Json
+      }
+      mcp_session_check: { Args: never; Returns: Json }
       normalize_phone_to_waid: { Args: { phone: string }; Returns: string }
       portal_users_auth_info: {
         Args: never
@@ -3663,12 +4112,24 @@ export type Database = {
         }
         Returns: Json
       }
+      service_is_admin_only: {
+        Args: { p_event_id: string; p_name: string; p_service_id: string }
+        Returns: boolean
+      }
+      set_order_manual_bc_quote: {
+        Args: { p_order_id: string; p_quote_number: string }
+        Returns: Json
+      }
       set_refund_credit_note: {
         Args: {
           p_credit_note_issued_at?: string
           p_credit_note_number: string
           p_refund_id: string
         }
+        Returns: Json
+      }
+      submit_event_for_review: {
+        Args: { p_event_id: string; p_note?: string }
         Returns: Json
       }
       unaccent: { Args: { "": string }; Returns: string }
