@@ -21,6 +21,7 @@ export type Database = {
           last_sent_at: string
           send_count: number
         }
+        ComputedFields: never
         Insert: {
           email: string
           first_sent_at?: string
@@ -47,6 +48,7 @@ export type Database = {
           resolved_by: string | null
           type: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           created_by?: string | null
@@ -110,6 +112,7 @@ export type Database = {
           invited_by: string | null
           role: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           email: string
@@ -151,6 +154,7 @@ export type Database = {
           updated_at: string
           value: string | null
         }
+        ComputedFields: never
         Insert: {
           key: string
           updated_at?: string
@@ -177,6 +181,7 @@ export type Database = {
           checked_in_by_token: string | null
           checkin_override: boolean
           created_at: string | null
+          custom_fields: Json | null
           email: string | null
           erp_sku: string | null
           event_id: string | null
@@ -202,6 +207,7 @@ export type Database = {
           ticket_tier_id: string | null
           whatsapp_id: string | null
         }
+        ComputedFields: never
         Insert: {
           admin_note?: string | null
           az_confirmation_claimed_at?: string | null
@@ -215,6 +221,7 @@ export type Database = {
           checked_in_by_token?: string | null
           checkin_override?: boolean
           created_at?: string | null
+          custom_fields?: Json | null
           email?: string | null
           erp_sku?: string | null
           event_id?: string | null
@@ -253,6 +260,7 @@ export type Database = {
           checked_in_by_token?: string | null
           checkin_override?: boolean
           created_at?: string | null
+          custom_fields?: Json | null
           email?: string | null
           erp_sku?: string | null
           event_id?: string | null
@@ -324,6 +332,7 @@ export type Database = {
           is_active: boolean | null
           receivables_account: string | null
         }
+        ComputedFields: never
         Insert: {
           code: string
           description: string
@@ -345,6 +354,7 @@ export type Database = {
           country_code: string
           country_name: string
         }
+        ComputedFields: never
         Insert: {
           country_code: string
           country_name: string
@@ -363,6 +373,7 @@ export type Database = {
           id: number
           is_active: boolean | null
         }
+        ComputedFields: never
         Insert: {
           code: string
           def_vat_bus_posting_group?: string | null
@@ -393,6 +404,7 @@ export type Database = {
           unit_price: number | null
           vat_prod_posting_group: string | null
         }
+        ComputedFields: never
         Insert: {
           base_unit_of_measure?: string | null
           blocked?: boolean | null
@@ -429,6 +441,7 @@ export type Database = {
           id: number
           is_active: boolean | null
         }
+        ComputedFields: never
         Insert: {
           code: string
           description: string
@@ -452,6 +465,7 @@ export type Database = {
           id: number
           is_active: boolean | null
         }
+        ComputedFields: never
         Insert: {
           code: string
           description: string
@@ -472,17 +486,18 @@ export type Database = {
           event_id: string | null
           event_name: string | null
           id: string
-          message: Json
+          message: NonNullable<Json>
           Sender: Json | null
           sender_name: string | null
           session_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           event_id?: string | null
           event_name?: string | null
           id?: string
-          message: Json
+          message: NonNullable<Json>
           Sender?: Json | null
           sender_name?: string | null
           session_id: string
@@ -492,7 +507,7 @@ export type Database = {
           event_id?: string | null
           event_name?: string | null
           id?: string
-          message?: Json
+          message?: NonNullable<Json>
           Sender?: Json | null
           sender_name?: string | null
           session_id?: string
@@ -527,6 +542,7 @@ export type Database = {
           label: string | null
           value: number
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           applies_to_erp_code?: string | null
@@ -582,6 +598,7 @@ export type Database = {
           postal_code: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           address?: string | null
@@ -640,6 +657,7 @@ export type Database = {
           id: string
           ticket_tier_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           discount_code_id: string
@@ -696,6 +714,7 @@ export type Database = {
           status: string
           times_used: number
         }
+        ComputedFields: never
         Insert: {
           applies_to_all_services?: boolean
           applies_to_all_tickets?: boolean
@@ -756,6 +775,7 @@ export type Database = {
           ticket_tier_id: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           event_id?: string | null
@@ -812,6 +832,7 @@ export type Database = {
           institution_id: string
           role: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           display_order?: number
@@ -883,6 +904,7 @@ export type Database = {
           translations: Json | null
           visibility: string
         }
+        ComputedFields: never
         Insert: {
           approval_note?: string | null
           approved_at?: string | null
@@ -965,6 +987,7 @@ export type Database = {
           token: string
           used_at: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
@@ -1007,6 +1030,7 @@ export type Database = {
       events: {
         Row: {
           additional_admins: string[] | null
+          attendee_field_defs: Json | null
           bc_customer_posting_group: string | null
           bc_gen_bus_posting_group: string | null
           bc_payment_terms_code: string | null
@@ -1072,8 +1096,10 @@ export type Database = {
           venue_name: string | null
           website_url: string | null
         }
+        ComputedFields: never
         Insert: {
           additional_admins?: string[] | null
+          attendee_field_defs?: Json | null
           bc_customer_posting_group?: string | null
           bc_gen_bus_posting_group?: string | null
           bc_payment_terms_code?: string | null
@@ -1141,6 +1167,7 @@ export type Database = {
         }
         Update: {
           additional_admins?: string[] | null
+          attendee_field_defs?: Json | null
           bc_customer_posting_group?: string | null
           bc_gen_bus_posting_group?: string | null
           bc_payment_terms_code?: string | null
@@ -1272,6 +1299,7 @@ export type Database = {
           id: string
           tier: string | null
         }
+        ComputedFields: never
         Insert: {
           company_name: string
           event_id?: string | null
@@ -1307,6 +1335,7 @@ export type Database = {
           note: string | null
           ticket_erp_code: string
         }
+        ComputedFields: never
         Insert: {
           fee_erp_code: string
           note?: string | null
@@ -1335,6 +1364,7 @@ export type Database = {
           title: string
           version: string | null
         }
+        ComputedFields: never
         Insert: {
           category: string
           counterparty?: string | null
@@ -1389,6 +1419,7 @@ export type Database = {
           updated_at: string
           who_could_access: string | null
         }
+        ComputedFields: never
         Insert: {
           azop_notified_at?: string | null
           controller_decision?: string | null
@@ -1444,6 +1475,7 @@ export type Database = {
           verification_source: string | null
           verified_at: string | null
         }
+        ComputedFields: never
         Insert: {
           data_location?: string | null
           dpa_document_id?: string | null
@@ -1497,6 +1529,7 @@ export type Database = {
           stripe_connect_id: string | null
           website: string | null
         }
+        ComputedFields: never
         Insert: {
           address: string
           bc_enabled?: boolean
@@ -1559,6 +1592,7 @@ export type Database = {
           source: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           billing_email?: string | null
@@ -1614,6 +1648,7 @@ export type Database = {
           notes: string | null
           scanned_at: string | null
         }
+        ComputedFields: never
         Insert: {
           attendee_id?: string | null
           exhibitor_id?: string | null
@@ -1669,6 +1704,7 @@ export type Database = {
           user_email: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           args?: Json | null
           client_id?: string | null
@@ -1717,11 +1753,12 @@ export type Database = {
           order_item_id: string
           reason: string | null
           service_id: string | null
-          snapshot: Json
+          snapshot: NonNullable<Json>
           total_price: number | null
           unit_price: number | null
           vat_amount: number | null
         }
+        ComputedFields: never
         Insert: {
           attendee_id?: string | null
           cancelled_by?: string | null
@@ -1735,7 +1772,7 @@ export type Database = {
           order_item_id: string
           reason?: string | null
           service_id?: string | null
-          snapshot: Json
+          snapshot: NonNullable<Json>
           total_price?: number | null
           unit_price?: number | null
           vat_amount?: number | null
@@ -1753,7 +1790,7 @@ export type Database = {
           order_item_id?: string
           reason?: string | null
           service_id?: string | null
-          snapshot?: Json
+          snapshot?: NonNullable<Json>
           total_price?: number | null
           unit_price?: number | null
           vat_amount?: number | null
@@ -1802,6 +1839,7 @@ export type Database = {
           unit_price: number
           vat_amount: number
         }
+        ComputedFields: never
         Insert: {
           attendee_id?: string | null
           description: string
@@ -1893,7 +1931,7 @@ export type Database = {
           bc_invoice_number: string | null
           bc_quote_created_at: string | null
           bc_quote_number: string | null
-          bc_quote_number_history: Json
+          bc_quote_number_history: NonNullable<Json>
           bc_quote_requested_at: string | null
           bc_quote_revision: number
           bc_quote_send_mode: string
@@ -1924,7 +1962,7 @@ export type Database = {
           due_date: string | null
           event_id: string | null
           fiscal_invoice_number: string | null
-          fiscal_invoice_number_history: Json
+          fiscal_invoice_number_history: NonNullable<Json>
           gdpr_consent_at: string | null
           gdpr_consent_given: boolean | null
           gen_bus_posting_group: string | null
@@ -1959,6 +1997,7 @@ export type Database = {
           total_amount: number | null
           vat_bus_posting_group: string | null
         }
+        ComputedFields: never
         Insert: {
           attendee_id?: string | null
           bc_customer_no?: string | null
@@ -1966,7 +2005,7 @@ export type Database = {
           bc_invoice_number?: string | null
           bc_quote_created_at?: string | null
           bc_quote_number?: string | null
-          bc_quote_number_history?: Json
+          bc_quote_number_history?: NonNullable<Json>
           bc_quote_requested_at?: string | null
           bc_quote_revision?: number
           bc_quote_send_mode?: string
@@ -1997,7 +2036,7 @@ export type Database = {
           due_date?: string | null
           event_id?: string | null
           fiscal_invoice_number?: string | null
-          fiscal_invoice_number_history?: Json
+          fiscal_invoice_number_history?: NonNullable<Json>
           gdpr_consent_at?: string | null
           gdpr_consent_given?: boolean | null
           gen_bus_posting_group?: string | null
@@ -2039,7 +2078,7 @@ export type Database = {
           bc_invoice_number?: string | null
           bc_quote_created_at?: string | null
           bc_quote_number?: string | null
-          bc_quote_number_history?: Json
+          bc_quote_number_history?: NonNullable<Json>
           bc_quote_requested_at?: string | null
           bc_quote_revision?: number
           bc_quote_send_mode?: string
@@ -2070,7 +2109,7 @@ export type Database = {
           due_date?: string | null
           event_id?: string | null
           fiscal_invoice_number?: string | null
-          fiscal_invoice_number_history?: Json
+          fiscal_invoice_number_history?: NonNullable<Json>
           gdpr_consent_at?: string | null
           gdpr_consent_given?: boolean | null
           gen_bus_posting_group?: string | null
@@ -2160,6 +2199,7 @@ export type Database = {
           is_active: boolean | null
           stripe_brand: string
         }
+        ComputedFields: never
         Insert: {
           bc_code: string
           created_at?: string
@@ -2188,6 +2228,7 @@ export type Database = {
           description: string | null
           due_formula: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           code: string
@@ -2221,6 +2262,7 @@ export type Database = {
           last_name: string
           services_needed: string[] | null
         }
+        ComputedFields: never
         Insert: {
           company?: string | null
           congress_name?: string | null
@@ -2281,6 +2323,7 @@ export type Database = {
           telegram_id: string | null
           whatsapp_id: string | null
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           billing_email?: string | null
@@ -2363,6 +2406,7 @@ export type Database = {
           refunded_by: string | null
           stripe_refund_id: string | null
         }
+        ComputedFields: never
         Insert: {
           amount: number
           attendee_id?: string | null
@@ -2432,6 +2476,7 @@ export type Database = {
           voice_sessions_deleted: number
           wa_sessions_deleted: number
         }
+        ComputedFields: never
         Insert: {
           attendees_anonymized?: number
           chat_deleted?: number
@@ -2461,6 +2506,7 @@ export type Database = {
           is_active: boolean | null
           name: string
         }
+        ComputedFields: never
         Insert: {
           bc_code: string
           created_at?: string | null
@@ -2491,6 +2537,7 @@ export type Database = {
           revoked_at: string | null
           token_hash: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           event_id?: string | null
@@ -2545,6 +2592,7 @@ export type Database = {
           target_id: string | null
           target_table: string | null
         }
+        ComputedFields: never
         Insert: {
           actor_email?: string | null
           actor_uid?: string | null
@@ -2585,6 +2633,7 @@ export type Database = {
           start_time: string | null
           title: string
         }
+        ComputedFields: never
         Insert: {
           end_time?: string | null
           event_id?: string | null
@@ -2629,6 +2678,7 @@ export type Database = {
           processed_at: string
           stripe_session_id: string | null
         }
+        ComputedFields: never
         Insert: {
           event_id: string
           event_type?: string | null
@@ -2671,6 +2721,7 @@ export type Database = {
           status: string | null
           translations: Json | null
         }
+        ComputedFields: never
         Insert: {
           approval_note?: string | null
           approved_at?: string | null
@@ -2764,6 +2815,7 @@ export type Database = {
           requested_by: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_user_id?: string | null
@@ -2832,6 +2884,7 @@ export type Database = {
           reason: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           email: string
           granted_at?: string
@@ -2887,6 +2940,7 @@ export type Database = {
           ui_request: Json | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           billing_email?: string | null
           call_duration_seconds?: number | null
@@ -3012,6 +3066,7 @@ export type Database = {
           wa_id: string | null
           wa_message_id: string
         }
+        ComputedFields: never
         Insert: {
           event_slug?: string | null
           processed_at?: string
@@ -3042,6 +3097,7 @@ export type Database = {
           user_agent: string | null
           wa_id: string
         }
+        ComputedFields: never
         Insert: {
           channel?: string
           consent_message?: string | null
@@ -3142,6 +3198,7 @@ export type Database = {
           updated_at: string | null
           wa_id: string
         }
+        ComputedFields: never
         Insert: {
           attendees_collected?: number | null
           attendees_json?: string | null
@@ -3265,6 +3322,7 @@ export type Database = {
           sender_type: string | null
           user_name: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "chat_messages_event_id_fkey"
@@ -3293,6 +3351,7 @@ export type Database = {
           invited_by: string | null
           role: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "admin_users_institution_id_fkey"
@@ -3350,6 +3409,7 @@ export type Database = {
           ticket_tier_id: string | null
           total_amount: number | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "attendees_event_id_fkey"
@@ -3407,6 +3467,7 @@ export type Database = {
           unit_price: number | null
           vat_amount: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       institutions_public: {
@@ -3420,6 +3481,7 @@ export type Database = {
           phone: string | null
           website: string | null
         }
+        ComputedFields: never
         Insert: {
           city?: string | null
           facebook_url?: string | null
@@ -3495,6 +3557,7 @@ export type Database = {
           venue_name: string | null
           website_url: string | null
         }
+        ComputedFields: never
         Insert: {
           additional_admins?: string[] | null
           available_services?: never
@@ -3689,6 +3752,7 @@ export type Database = {
           submit_error: string | null
           ticket_tier_name: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "voice_session_order_id_fkey"
@@ -3737,8 +3801,13 @@ export type Database = {
         Args: { p_code: string; p_force?: boolean; p_order_id: string }
         Returns: Json
       }
+      admin_attendee_orders: { Args: { p_attendee_id: string }; Returns: Json }
       admin_attendee_service_options: {
         Args: { p_attendee_id: string }
+        Returns: Json
+      }
+      admin_cancel_attendee_from_order: {
+        Args: { p_notify?: boolean; p_order_item_id: string; p_reason?: string }
         Returns: Json
       }
       admin_cancel_attendee_service: {
@@ -3779,6 +3848,15 @@ export type Database = {
         Args: { p_reason: string; p_user_id: string }
         Returns: Json
       }
+      admin_mark_order_paid: {
+        Args: {
+          p_invoice_number?: string
+          p_order_id: string
+          p_paid_at?: string
+          p_send_ticket?: boolean
+        }
+        Returns: Json
+      }
       admin_override_order_item: {
         Args: {
           p_discount_amount?: number
@@ -3814,6 +3892,16 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_replace_attendee_ticket: {
+        Args: {
+          p_allow_over_capacity?: boolean
+          p_keep_discount?: boolean
+          p_new_ticket_type_id: string
+          p_order_item_id: string
+          p_reason?: string
+        }
+        Returns: Json
+      }
       admin_request_order_quote: {
         Args: { p_force_new?: boolean; p_order_id: string }
         Returns: Json
@@ -3839,7 +3927,10 @@ export type Database = {
         Returns: string
       }
       auth_user_id_by_email: { Args: { p_email: string }; Returns: string }
-      auto_complete_past_events: { Args: never; Returns: undefined }
+      auto_complete_past_events: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       bc_quote_verify_result: {
         Args: { p_http_status: number; p_order_id: string; p_payload: Json }
         Returns: Json
@@ -3856,7 +3947,10 @@ export type Database = {
         }
         Returns: string
       }
-      cancel_expired_pending_orders: { Args: never; Returns: undefined }
+      cancel_expired_pending_orders: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       check_tier_capacity: {
         Args: { p_tier_requests: Json }
         Returns: {
@@ -3869,7 +3963,10 @@ export type Database = {
       claim_whatsapp_submit:
         | { Args: { p_wa_id: string }; Returns: Json }
         | { Args: { p_ready: boolean; p_wa_id: string }; Returns: Json }
-      close_abandoned_voice_sessions: { Args: never; Returns: number }
+      close_abandoned_voice_sessions: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       create_event_upload_link: {
         Args: { p_event_id: string; p_kind: string }
         Returns: Json
@@ -3902,7 +3999,7 @@ export type Database = {
         Returns: string
       }
       event_review_checklist: { Args: { p_event_id: string }; Returns: Json }
-      expire_stale_orders: { Args: never; Returns: Json }
+      expire_stale_orders: { Args: Record<PropertyKey, never>; Returns: Json }
       find_active_registrations: {
         Args: { p_event_id: string; p_people: Json }
         Returns: {
@@ -3917,9 +4014,9 @@ export type Database = {
         Args: { p_attendee_id: string; p_new_email: string }
         Returns: Json
       }
-      gdpr_export_package: { Args: never; Returns: Json }
+      gdpr_export_package: { Args: Record<PropertyKey, never>; Returns: Json }
       get_admin_users: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           created_at: string
           email: string
@@ -3967,8 +4064,8 @@ export type Database = {
           tier_name: string
         }[]
       }
-      get_my_orders: { Args: never; Returns: Json }
-      get_my_tickets: { Args: never; Returns: Json }
+      get_my_orders: { Args: Record<PropertyKey, never>; Returns: Json }
+      get_my_tickets: { Args: Record<PropertyKey, never>; Returns: Json }
       get_order_full_data: { Args: { p_order_id: string }; Returns: Json }
       get_public_ticket: { Args: { p_attendee_id: string }; Returns: Json }
       get_session_missing_fields: {
@@ -4022,14 +4119,17 @@ export type Database = {
         Args: { p_existing: boolean; p_name: string; p_owner: string }
         Returns: boolean
       }
-      jwt_institution_uuid: { Args: never; Returns: string }
-      jwt_is_admin: { Args: never; Returns: boolean }
+      jwt_institution_uuid: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      jwt_is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       jwt_is_coorganizer_of: { Args: { p_event_id: string }; Returns: boolean }
       jwt_is_coorganizer_of_order: {
         Args: { p_order_id: string }
         Returns: boolean
       }
-      jwt_role: { Args: never; Returns: string }
+      jwt_role: { Args: Record<PropertyKey, never>; Returns: string }
       link_registrations_for_user: {
         Args: { p_force?: boolean; p_reason?: string; p_user_id: string }
         Returns: Json
@@ -4056,10 +4156,10 @@ export type Database = {
         }
         Returns: Json
       }
-      mcp_session_check: { Args: never; Returns: Json }
+      mcp_session_check: { Args: Record<PropertyKey, never>; Returns: Json }
       normalize_phone_to_waid: { Args: { phone: string }; Returns: string }
       portal_users_auth_info: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           banned_until: string
           email: string
@@ -4133,7 +4233,10 @@ export type Database = {
         Returns: Json
       }
       unaccent: { Args: { "": string }; Returns: string }
-      update_completed_events: { Args: never; Returns: undefined }
+      update_completed_events: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       update_my_attendee_contact: {
         Args: {
           p_attendee_id: string
