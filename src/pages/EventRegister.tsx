@@ -25,6 +25,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { format } from "date-fns";
 import { hr as hrLocale } from "date-fns/locale";
 import { COUNTRIES, getCountryZone } from '@/lib/countries';
+import { isValidHrOib, getExtraAttendeeFields, validateAttendeeFieldValue, buildAttendeePayload, type FieldError } from "@/lib/attendeeFields";
+import { AttendeeExtraFieldInput } from "@/components/event/AttendeeExtraFieldInput";
 
 function mapDiscountReason(reason: string | null | undefined, lang: string): string {
   const hr: Record<string, string> = {
@@ -59,6 +61,8 @@ interface AttendeeRow {
   selectedServiceIds: Set<string>;
   requiredAttendeeIndex?: number;
   requiredOwnedAttendeeId?: string;
+  /** Values of the event's configurable extra fields, keyed by field key. */
+  extra?: Record<string, string>;
 }
 
 interface OwnedTicket {
@@ -97,18 +101,6 @@ interface SuccessData {
 
 const CC_EMAIL_RE = /^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/;
 
-/** Croatian OIB checksum (ISO 7064 MOD 11,10) — soft hint only. */
-function isValidHrOib(oib: string): boolean {
-  if (!/^\d{11}$/.test(oib)) return false;
-  let a = 10;
-  for (let i = 0; i < 10; i++) {
-    a = (a + Number(oib[i])) % 10;
-    if (a === 0) a = 10;
-    a = (a * 2) % 11;
-  }
-  const check = (11 - a) % 10;
-  return check === Number(oib[10]);
-}
 
 export default function EventRegister() {
   const { slug } = useParams<{ slug: string }>();
@@ -223,6 +215,9 @@ export default function EventRegister() {
   const [gdprConsentError, setGdprConsentError] = useState(false);
   const [gdprModalOpen, setGdprModalOpen] = useState(false);
   
+
+  // Per-attendee configurable field errors, keyed `${attendeeIndex}:${fieldKey}`
+  const [extraFieldErrors, setExtraFieldErrors] = useState<Record<string, FieldError>>({});
 
   // Profile email for fallback
   const [profileEmail, setProfileEmail] = useState("");
@@ -532,6 +527,31 @@ export default function EventRegister() {
   }
 
   const currency = event.currency ?? "EUR";
+
+  // Configurable per-attendee fields (empty for events that configure none).
+  // Institution is skipped for company payers: the company name is stored there instead.
+  const extraFields = getExtraAttendeeFields(event as any).filter(
+    f => !(f.key === "institution" && payerType === "company")
+  );
+  const phoneConfigured = extraFields.some(f => f.key === "phone");
+  // A workshop row linked to a cart attendee is the same person: reuse that attendee's values.
+  const extraSourceIndex = (idx: number): number => {
+    const att = attendees[idx];
+    const requiredId = tiers.find(tier => tier.id === att?.tierId)?.requires_tier_id;
+    if (!att || !requiredId || att.requiredOwnedAttendeeId || att.requiredAttendeeIndex === undefined) return idx;
+    const required = attendees.filter(row => row.tierId === requiredId)[att.requiredAttendeeIndex];
+    const srcIdx = required ? attendees.indexOf(required) : -1;
+    return srcIdx >= 0 ? srcIdx : idx;
+  };
+  const updateAttendeeExtra = (index: number, key: string, value: string) => {
+    setAttendees(prev => prev.map((row, i) => i === index ? { ...row, extra: { ...(row.extra ?? {}), [key]: value } } : row));
+    setExtraFieldErrors(prev => {
+      if (!prev[`${index}:${key}`]) return prev;
+      const next = { ...prev };
+      delete next[`${index}:${key}`];
+      return next;
+    });
+  };
   
 
   const makeDependentRow = (tier: typeof tiers[number], ownedOverride?: OwnedTicket): AttendeeRow => {
@@ -687,6 +707,22 @@ export default function EventRegister() {
       return;
     }
 
+    if (extraFields.length > 0) {
+      const fieldErrors: Record<string, FieldError> = {};
+      attendees.forEach((_, idx) => {
+        if (extraSourceIndex(idx) !== idx) return;
+        for (const f of extraFields) {
+          const err = validateAttendeeFieldValue(f, attendees[idx].extra?.[f.key]);
+          if (err) fieldErrors[`${idx}:${f.key}`] = err;
+        }
+      });
+      setExtraFieldErrors(fieldErrors);
+      if (Object.keys(fieldErrors).length > 0) {
+        toast({ title: lang === "hr" ? "Provjerite označena polja sudionika." : "Please check the highlighted attendee fields.", variant: "destructive" });
+        return;
+      }
+    }
+
     if (notificationCcEmail.trim() && !CC_EMAIL_RE.test(notificationCcEmail.trim())) {
       setNotificationCcEmailError(true);
       toast({ title: t("register.notificationCcEmailError"), variant: "destructive" });
@@ -747,14 +783,27 @@ export default function EventRegister() {
           event_id: event.id,
           payer_type: payerType,
           lang,
-          attendees: attendees.map(a => ({
-            first_name: a.firstName,
-            last_name: a.lastName,
-            email: a.email,
-            phone: contactPhone || null,
-            ticket_tier_id: a.tierId,
-            services: Array.from(a.selectedServiceIds).map(sid => ({ service_id: sid, quantity: 1 })),
-          })),
+          attendees: attendees.map((a, idx) => {
+            const base = {
+              first_name: a.firstName,
+              last_name: a.lastName,
+              email: a.email,
+              phone: contactPhone || null,
+              ticket_tier_id: a.tierId,
+              services: Array.from(a.selectedServiceIds).map(sid => ({ service_id: sid, quantity: 1 })),
+            };
+            if (extraFields.length === 0) return base;
+            const extra = buildAttendeePayload(attendees[extraSourceIndex(idx)]?.extra, extraFields);
+            const has = (k: string) => extraFields.some(f => f.key === k);
+            return {
+              ...base,
+              ...(has("phone") ? { phone: extra.phone || contactPhone || null } : {}),
+              ...(has("oib") ? { oib: extra.oib } : {}),
+              ...(has("institution") ? { institution: extra.institution } : {}),
+              ...(has("specialty") ? { specialty: extra.specialty } : {}),
+              ...(extraFields.some(f => !f.predefined) ? { custom_fields: extra.custom_fields } : {}),
+            };
+          }),
           payer_address: street,
           payer_city: city,
           payer_postal_code: postalCode,
@@ -1606,6 +1655,22 @@ export default function EventRegister() {
                               />
                             </div>
                           </div>
+                          {extraFields.length > 0 && extraSourceIndex(idx) === idx && (
+                            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                              {extraFields.map(f => (
+                                <AttendeeExtraFieldInput
+                                  key={f.key}
+                                  id={`att-${idx}-${f.key}`}
+                                  field={f}
+                                  value={att.extra?.[f.key] ?? ""}
+                                  onChange={(v) => updateAttendeeExtra(idx, f.key, v)}
+                                  lang={lang === "en" ? "en" : "hr"}
+                                  error={extraFieldErrors[`${idx}:${f.key}`]}
+                                  labelClassName="text-xs"
+                                />
+                              ))}
+                            </div>
+                          )}
                         </div>
                       ))}
                     </div>

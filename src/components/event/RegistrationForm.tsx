@@ -14,6 +14,8 @@ import { toast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/useLanguage";
 import type { Event, TicketTier } from "@/hooks/useEvent";
 import type { Enums } from "@/integrations/supabase/types";
+import { getCustomAttendeeFields, validateAttendeeFieldValue, buildAttendeePayload, type FieldError } from "@/lib/attendeeFields";
+import { AttendeeExtraFieldInput } from "@/components/event/AttendeeExtraFieldInput";
 
 type AttendeeFieldKey =
   | "first_name"
@@ -89,6 +91,9 @@ export function RegistrationForm({ event, tiers }: RegistrationFormProps) {
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState<SuccessData | null>(null);
   const [consentChecked, setConsentChecked] = useState(false);
+  const customFields = useMemo(() => getCustomAttendeeFields(event as any), [event]);
+  const [customValues, setCustomValues] = useState<Record<string, string>>({});
+  const [customErrors, setCustomErrors] = useState<Record<string, FieldError>>({});
 
   const fields = useMemo<AttendeeFieldKey[]>(() => {
     const configured = (event.required_attendee_fields ?? []).filter(
@@ -155,6 +160,19 @@ export function RegistrationForm({ event, tiers }: RegistrationFormProps) {
       return;
     }
 
+    if (customFields.length > 0) {
+      const errs: Record<string, FieldError> = {};
+      for (const f of customFields) {
+        const err = validateAttendeeFieldValue(f, customValues[f.key]);
+        if (err) errs[f.key] = err;
+      }
+      setCustomErrors(errs);
+      if (Object.keys(errs).length > 0) {
+        toast({ title: L("Provjerite označena polja", "Please check the highlighted fields"), variant: "destructive" });
+        return;
+      }
+    }
+
     const firstName = values.first_name ?? "";
     const lastName = values.last_name ?? "";
 
@@ -181,6 +199,9 @@ export function RegistrationForm({ event, tiers }: RegistrationFormProps) {
           oib: values.oib || null,
           institution: values.institution || null,
           specialty: values.specialty || null,
+          ...(customFields.length > 0
+            ? { custom_fields: buildAttendeePayload(customValues, customFields).custom_fields }
+            : {}),
           payment_status: "paid",
           status: "approved",
         })
@@ -304,6 +325,21 @@ export function RegistrationForm({ event, tiers }: RegistrationFormProps) {
                   </div>
                 );
               })}
+              {customFields.map((f) => (
+                <div key={f.key} className="sm:col-span-2">
+                  <AttendeeExtraFieldInput
+                    id={`custom-${f.key}`}
+                    field={f}
+                    value={customValues[f.key] ?? ""}
+                    onChange={(v) => {
+                      setCustomValues((p) => ({ ...p, [f.key]: v }));
+                      if (customErrors[f.key]) setCustomErrors((p) => { const n = { ...p }; delete n[f.key]; return n; });
+                    }}
+                    lang={displayLang}
+                    error={customErrors[f.key]}
+                  />
+                </div>
+              ))}
             </div>
           </div>
 

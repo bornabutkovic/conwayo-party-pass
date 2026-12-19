@@ -16,7 +16,61 @@ interface AttendeeInput {
   oib?: string | null;
   institution?: string | null;
   specialty?: string | null;
+  custom_fields?: Record<string, unknown> | null;
 }
+
+// ── Per-event configurable attendee fields (mirrors src/lib/attendeeFields.ts) ──
+type CustomFieldDef = { key: string; label: { hr: string; en: string }; type: string; required: boolean; options: string[] };
+const PREDEFINED_LABELS: Record<string, { hr: string; en: string }> = {
+  phone: { hr: "Telefon", en: "Phone" },
+  oib: { hr: "OIB", en: "Tax ID (OIB)" },
+  specialty: { hr: "Specijalnost", en: "Specialty" },
+  institution: { hr: "Ustanova", en: "Institution" },
+};
+const CORE_FIELD_KEYS = ["first_name", "last_name", "email"];
+const CUSTOM_FIELD_TYPES = ["text", "select", "phone", "email", "oib"];
+const FIELD_EMAIL_RE = /^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/;
+
+function isValidHrOib(oib: string): boolean {
+  if (!/^\d{11}$/.test(oib)) return false;
+  let a = 10;
+  for (let i = 0; i < 10; i++) {
+    a = (a + Number(oib[i])) % 10;
+    if (a === 0) a = 10;
+    a = (a * 2) % 11;
+  }
+  return (11 - a) % 10 === Number(oib[10]);
+}
+
+function parseCustomFieldDefs(defs: unknown): CustomFieldDef[] {
+  if (!Array.isArray(defs)) return [];
+  const out: CustomFieldDef[] = [];
+  for (const raw of defs) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) continue;
+    const d = raw as Record<string, unknown>;
+    const key = typeof d.key === "string" ? d.key.trim() : "";
+    if (!key || key.length > 100) continue;
+    if (CORE_FIELD_KEYS.includes(key) || key in PREDEFINED_LABELS || out.some(f => f.key === key)) continue;
+    if (typeof d.type !== "string" || !CUSTOM_FIELD_TYPES.includes(d.type)) continue;
+    let hr = "", en = "";
+    if (typeof d.label === "string") hr = en = d.label.trim();
+    else if (d.label && typeof d.label === "object") {
+      const l = d.label as Record<string, unknown>;
+      hr = typeof l.hr === "string" ? l.hr.trim() : "";
+      en = typeof l.en === "string" ? l.en.trim() : "";
+    }
+    if (!hr && !en) continue;
+    const options = d.type === "select" && Array.isArray(d.options)
+      ? [...new Set(d.options.filter((o): o is string => typeof o === "string").map(o => o.trim()).filter(Boolean))]
+      : [];
+    if (d.type === "select" && options.length === 0) continue;
+    out.push({ key, label: { hr: hr || en, en: en || hr }, type: d.type, required: d.required === true, options });
+  }
+  return out;
+}
+
+const cleanFieldValue = (v: unknown): string =>
+  (typeof v === "string" || typeof v === "number" || typeof v === "boolean") ? String(v).trim().slice(0, 500) : "";
 
 const json = (b: unknown, status = 200) =>
   new Response(JSON.stringify(b), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -86,7 +140,7 @@ Deno.serve(async (req) => {
 
     const { data: event, error: eventError } = await supabase
       .from("events")
-      .select("id, vat_rate, currency")
+      .select("id, vat_rate, currency, required_attendee_fields, attendee_field_defs")
       .eq("id", event_id)
       .single();
     if (eventError || !event) return json({ success: false, error: "Event not found" }, 404);
@@ -111,6 +165,55 @@ Deno.serve(async (req) => {
       const end = tier.sales_end ? new Date(tier.sales_end) : null;
       if ((start && now < start) || (end && now > end)) {
         return json({ success: false, error: `Ticket tier "${tier.name}" is no longer available for purchase` }, 400);
+      }
+    }
+
+    // ── Configurable attendee fields: validate and collect custom values ──
+    // Events with no configured extra fields skip every check below.
+    const requiredPredefined: string[] = (Array.isArray(event.required_attendee_fields) ? event.required_attendee_fields : [])
+      .filter((k: unknown): k is string => typeof k === "string" && k in PREDEFINED_LABELS);
+    const customFieldDefs = parseCustomFieldDefs(event.attendee_field_defs);
+    const customFieldsByAttendee: Array<Record<string, string>> = [];
+    {
+      const en = lang === "en";
+      const fail = (i: number, label: { hr: string; en: string }, hr: string, enMsg: string) =>
+        json({
+          success: false,
+          code: "ATTENDEE_FIELD",
+          error: en ? `Attendee ${i + 1}: field "${label.en}" ${enMsg}` : `Sudionik ${i + 1}: polje "${label.hr}" ${hr}`,
+        }, 400);
+      for (let i = 0; i < attendeesList.length; i++) {
+        const att = attendeesList[i];
+        const tierIsFree = Number(tierMap.get(att.ticket_tier_id)?.price ?? 0) <= 0;
+        for (const key of requiredPredefined) {
+          // Company payers: institution is taken from company_name
+          if (key === "institution" && isCompany) continue;
+          const value = cleanFieldValue((att as unknown as Record<string, unknown>)[key]);
+          if (!value) {
+            // OIB stays optional on free tickets (the free registration form presents it as optional)
+            if (key === "oib" && tierIsFree) continue;
+            return fail(i, PREDEFINED_LABELS[key], "je obavezno", "is required");
+          }
+          if (key === "oib" && !isValidHrOib(value)) {
+            return fail(i, PREDEFINED_LABELS[key], "nije ispravan OIB", "is not a valid OIB");
+          }
+        }
+        const stored: Record<string, string> = {};
+        const input = (att.custom_fields && typeof att.custom_fields === "object" && !Array.isArray(att.custom_fields))
+          ? att.custom_fields as Record<string, unknown>
+          : {};
+        for (const def of customFieldDefs) {
+          const value = cleanFieldValue(input[def.key]);
+          if (!value) {
+            if (def.required) return fail(i, def.label, "je obavezno", "is required");
+            continue;
+          }
+          if (def.type === "oib" && !isValidHrOib(value)) return fail(i, def.label, "nije ispravan OIB", "is not a valid OIB");
+          if (def.type === "email" && !FIELD_EMAIL_RE.test(value)) return fail(i, def.label, "nije ispravna e-mail adresa", "is not a valid email address");
+          if (def.type === "select" && !def.options.includes(value)) return fail(i, def.label, "ima nedopuštenu vrijednost", "has a value that is not allowed");
+          stored[def.key] = value;
+        }
+        customFieldsByAttendee.push(stored);
       }
     }
 
@@ -215,6 +318,7 @@ Deno.serve(async (req) => {
           oib: att.oib || null,
           institution: isCompany ? (company_name || null) : (att.institution || null),
           specialty: att.specialty || null,
+          ...(customFieldDefs.length > 0 ? { custom_fields: customFieldsByAttendee[i] ?? {} } : {}),
           status: isFree ? "approved" : (isCompany && payment_method !== "stripe" ? "pending" : "approved"),
           payment_status: "pending",
           price_paid: ticketLine.netUnit,

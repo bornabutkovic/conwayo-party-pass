@@ -8,6 +8,8 @@ import { toast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/useLanguage";
 import { ConvwayoHeader } from "@/components/ConvwayoHeader";
 import type { Event, TicketTier } from "@/hooks/useEvent";
+import { getCustomAttendeeFields, validateAttendeeFieldValue, buildAttendeePayload, type FieldError } from "@/lib/attendeeFields";
+import { AttendeeExtraFieldInput } from "@/components/event/AttendeeExtraFieldInput";
 
 type FieldKey = "first_name" | "last_name" | "email" | "phone" | "oib" | "institution" | "specialty";
 
@@ -50,6 +52,9 @@ export function SimpleFreeRegistrationForm({ event, tier }: Props) {
     return configured.length > 0 ? configured : ["first_name", "last_name", "email"];
   }, [event]);
 
+  const customFields = useMemo(() => getCustomAttendeeFields(event as any), [event]);
+  const [customErrors, setCustomErrors] = useState<Record<string, FieldError>>({});
+
   const [values, setValues] = useState<Record<string, string>>({});
   const [consentChecked, setConsentChecked] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -63,6 +68,18 @@ export function SimpleFreeRegistrationForm({ event, tier }: Props) {
       if (key === "oib") continue;
       if (!values[key]?.trim()) {
         toast({ title: L("Molimo popunite sva obavezna polja", "Please fill in all required fields"), variant: "destructive" });
+        return;
+      }
+    }
+    if (customFields.length > 0) {
+      const errs: Record<string, FieldError> = {};
+      for (const f of customFields) {
+        const err = validateAttendeeFieldValue(f, values[`custom:${f.key}`]);
+        if (err) errs[f.key] = err;
+      }
+      setCustomErrors(errs);
+      if (Object.keys(errs).length > 0) {
+        toast({ title: L("Provjerite označena polja", "Please check the highlighted fields"), variant: "destructive" });
         return;
       }
     }
@@ -97,6 +114,14 @@ export function SimpleFreeRegistrationForm({ event, tier }: Props) {
               oib: values.oib || null,
               institution: values.institution || null,
               specialty: values.specialty || null,
+              ...(customFields.length > 0
+                ? {
+                    custom_fields: buildAttendeePayload(
+                      Object.fromEntries(customFields.map((f) => [f.key, values[`custom:${f.key}`] ?? ""])),
+                      customFields,
+                    ).custom_fields,
+                  }
+                : {}),
               services: [],
             },
           ],
@@ -104,7 +129,13 @@ export function SimpleFreeRegistrationForm({ event, tier }: Props) {
       });
 
       if (error || !data?.success) {
-        throw new Error(data?.error || error?.message || "Registration failed");
+        let message = data?.error || error?.message || "Registration failed";
+        const ctx = (error as any)?.context;
+        if (!data?.error && ctx instanceof Response) {
+          const body = await ctx.clone().json().catch(() => null);
+          message = body?.error || message;
+        }
+        throw new Error(message);
       }
 
       setSuccess(true);
@@ -179,6 +210,21 @@ export function SimpleFreeRegistrationForm({ event, tier }: Props) {
                 </div>
               );
             })}
+            {customFields.map((f) => (
+              <div key={f.key} className="sm:col-span-2">
+                <AttendeeExtraFieldInput
+                  id={`custom-${f.key}`}
+                  field={f}
+                  value={values[`custom:${f.key}`] ?? ""}
+                  onChange={(v) => {
+                    setField(`custom:${f.key}`, v);
+                    if (customErrors[f.key]) setCustomErrors((p) => { const n = { ...p }; delete n[f.key]; return n; });
+                  }}
+                  lang={displayLang}
+                  error={customErrors[f.key]}
+                />
+              </div>
+            ))}
           </div>
 
           {(event as any).custom_consent_text && (
