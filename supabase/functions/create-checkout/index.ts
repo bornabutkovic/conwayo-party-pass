@@ -272,6 +272,13 @@ Deno.serve(async (req) => {
 
       console.log("[create-checkout] Stripe session created:", session.id, "URL:", session.url);
 
+      try {
+        const { error: sidErr } = await adminClient.from("orders").update({ stripe_session_id: session.id }).eq("id", orderId);
+        if (sidErr) console.error("[create-checkout] stripe_session_id update failed:", sidErr.message);
+      } catch (e) {
+        console.error("[create-checkout] stripe_session_id update threw:", e);
+      }
+
       return new Response(JSON.stringify({ url: session.url }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
