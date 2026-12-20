@@ -43,9 +43,6 @@ const DEFAULT_FIELDS: AttendeeFieldKey[] = [
   "first_name",
   "last_name",
   "email",
-  "phone",
-  "oib",
-  "institution",
 ];
 
 const URL_REGEX = /(https?:\/\/[^\s]+)/g;
