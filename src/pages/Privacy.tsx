@@ -1,7 +1,7 @@
 import { useLanguage } from "@/hooks/useLanguage";
 import { ConvwayoHeader } from "@/components/ConvwayoHeader";
 
-const LAST_UPDATED = { hr: "Zadnja izmjena: 02.10.2026.", en: "Last updated: 02.10.2026." };
+const LAST_UPDATED = { hr: "Zadnja izmjena: 20.12.2026.", en: "Last updated: 20.12.2026." };
 
 const content = {
   hr: {
@@ -17,6 +17,9 @@ const content = {
           "Podaci vezani uz plaćanje: podatke o karticama ne pohranjujemo — obrada ide preko pružatelja platnih usluga (npr. Stripe)",
           "Podaci koje prikupljamo automatski: IP adresa, podaci o uređaju i pregledniku",
           "Podaci dobiveni od Organizatora: podaci o prijavi na događaj, status sudjelovanja, posebni podaci vezani uz event (ako ih Organizator traži)",
+          "Podaci koje prikupljamo ovise o događaju: organizator događaja određuje koja se polja traže pri prijavi (npr. OIB, specijalizacija, ustanova ili dodatna polja specifična za događaj)",
+          "Prikupljamo samo podatke potrebne za tu svrhu (smanjenje količine podataka)",
+          "Putem AI kanala (WhatsApp, glasovni agent) ne prikupljamo podatke o zdravlju",
         ],
       },
       {
@@ -99,6 +102,9 @@ const content = {
           "Payment data: we do not store card details — processing is handled by payment service providers (e.g. Stripe)",
           "Data collected automatically: IP address, device and browser data",
           "Data received from Organisers: event registration data, participation status, event-specific data (if requested by the Organiser)",
+          "The data we collect depends on the event: the event organiser decides which fields are requested at registration (e.g. OIB/personal ID number, specialty, institution, or additional event-specific fields)",
+          "We collect only the data necessary for that purpose (data minimisation)",
+          "Through AI channels (WhatsApp, voice agent) we do not collect health data",
         ],
       },
       {
