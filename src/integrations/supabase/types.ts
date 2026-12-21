@@ -196,6 +196,8 @@ export type Database = {
           phone: string | null
           price_paid: number | null
           profile_id: string | null
+          reminder_claimed_at: string | null
+          reminder_sent_at: string | null
           requires_invoice: boolean | null
           scanned_at: string | null
           specialty: string | null
@@ -236,6 +238,8 @@ export type Database = {
           phone?: string | null
           price_paid?: number | null
           profile_id?: string | null
+          reminder_claimed_at?: string | null
+          reminder_sent_at?: string | null
           requires_invoice?: boolean | null
           scanned_at?: string | null
           specialty?: string | null
@@ -275,6 +279,8 @@ export type Database = {
           phone?: string | null
           price_paid?: number | null
           profile_id?: string | null
+          reminder_claimed_at?: string | null
+          reminder_sent_at?: string | null
           requires_invoice?: boolean | null
           scanned_at?: string | null
           specialty?: string | null
@@ -3960,6 +3966,26 @@ export type Database = {
           tier_name: string
         }[]
       }
+      claim_event_reminders: {
+        Args: { p_limit?: number }
+        Returns: {
+          attendee_id: string
+          banner_url: string
+          email: string
+          end_date: string
+          event_name: string
+          first_name: string
+          lang: string
+          last_name: string
+          location_address: string
+          location_city: string
+          sender_email: string
+          sender_name: string
+          start_date: string
+          support_phone: string
+          venue_name: string
+        }[]
+      }
       claim_whatsapp_submit:
         | { Args: { p_wa_id: string }; Returns: Json }
         | { Args: { p_ready: boolean; p_wa_id: string }; Returns: Json }
@@ -4138,6 +4164,10 @@ export type Database = {
         Args: { p_event_id: string; p_oib: string }
         Returns: Json
       }
+      mark_reminder_sent: {
+        Args: { p_attendee_id: string; p_ok: boolean }
+        Returns: undefined
+      }
       mcp_registrant_transcript: {
         Args: { p_attendee_id: string; p_limit?: number }
         Returns: Json
@@ -4158,6 +4188,25 @@ export type Database = {
       }
       mcp_session_check: { Args: Record<PropertyKey, never>; Returns: Json }
       normalize_phone_to_waid: { Args: { phone: string }; Returns: string }
+      organizer_daily_digest: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          attendees_total: number
+          days_to_event: number
+          event_id: string
+          event_name: string
+          lang: string
+          new_orders_24h: number
+          open_unpaid_amount: number
+          open_unpaid_count: number
+          overdue_count: number
+          paid_amount_24h: number
+          paid_orders_24h: number
+          recipient: string
+          start_date: string
+          tiers: Json
+        }[]
+      }
       portal_users_auth_info: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -4199,6 +4248,15 @@ export type Database = {
           p_wa_id: string
         }
         Returns: undefined
+      }
+      reminder_candidates_preview: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          attendee_id: string
+          email: string
+          event_slug: string
+          event_start: string
+        }[]
       }
       resolve_owner_profile: { Args: { p_email: string }; Returns: string }
       run_data_retention_cleanup: { Args: { dry_run?: boolean }; Returns: Json }
@@ -4305,6 +4363,10 @@ export type Database = {
       voice_claim_code_attempt: {
         Args: { p_max?: number; p_session_id: string }
         Returns: number
+      }
+      whatsapp_active_orders: {
+        Args: { p_event_id: string; p_wa_id: string }
+        Returns: Json
       }
     }
     Enums: {
