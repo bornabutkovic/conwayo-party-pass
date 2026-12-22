@@ -17,7 +17,13 @@ interface AttendeeInput {
   institution?: string | null;
   specialty?: string | null;
   custom_fields?: Record<string, unknown> | null;
+  /** ISO-2 country of the attendee (collected with accommodation). */
+  country_code?: string | null;
+  accommodation?: { rate_id: string; check_in: string; check_out: string; second_guest_name?: string | null } | null;
 }
+
+const ACC_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const ACC_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // ── Per-event configurable attendee fields (mirrors src/lib/attendeeFields.ts) ──
 type CustomFieldDef = { key: string; label: { hr: string; en: string }; type: string; required: boolean; options: string[] };
@@ -168,6 +174,60 @@ Deno.serve(async (req) => {
       }
     }
 
+    // ── Accommodation (optional) and attendee country ──
+    // Prices are never taken from the client. The amount computed here only decides whether the
+    // order is free; acc_book_order inserts the items and adds the sum to orders.total_amount.
+    const accFail = (code: string, detail?: string) =>
+      json({ success: false, code, ...(detail ? { detail } : {}), error: detail ? `${code}:${detail}` : code }, 409);
+    const accItems: Array<{ attIdx: number; rate_id: string; check_in: string; check_out: string; second_guest_name: string | null; nights: number }> = [];
+    const countryCodes: Array<string | null> = [];
+    for (let i = 0; i < attendeesList.length; i++) {
+      const att = attendeesList[i];
+      const rawCc = typeof att.country_code === "string" ? att.country_code.trim().toUpperCase() : "";
+      if (rawCc && !/^[A-Z]{2}$/.test(rawCc)) {
+        return json({ success: false, error: `Attendee ${i + 1} has an invalid country_code` }, 400);
+      }
+      countryCodes.push(rawCc || null);
+      const acc = att.accommodation;
+      if (acc === undefined || acc === null) continue;
+      if (typeof acc !== "object" || typeof acc.rate_id !== "string" || !ACC_UUID_RE.test(acc.rate_id)) {
+        return accFail("ACC_RATE_NOT_AVAILABLE");
+      }
+      const checkIn = String(acc.check_in ?? "");
+      const checkOut = String(acc.check_out ?? "");
+      const nights = ACC_DATE_RE.test(checkIn) && ACC_DATE_RE.test(checkOut)
+        ? (Date.parse(`${checkOut}T00:00:00Z`) - Date.parse(`${checkIn}T00:00:00Z`)) / 86_400_000
+        : NaN;
+      if (!Number.isInteger(nights) || nights <= 0) return accFail("ACC_BAD_DATES");
+      const second = typeof acc.second_guest_name === "string" ? acc.second_guest_name.trim().slice(0, 200) : "";
+      accItems.push({ attIdx: i, rate_id: acc.rate_id, check_in: checkIn, check_out: checkOut, second_guest_name: second || null, nights });
+    }
+    let accAmount = 0;
+    if (accItems.length > 0) {
+      const rateIds = [...new Set(accItems.map(a => a.rate_id))];
+      const { data: rateRows, error: rateErr } = await supabase
+        .from("acc_rates")
+        .select("id, hotel_id, price_per_night, active")
+        .in("id", rateIds);
+      if (rateErr) throw rateErr;
+      const hotelIds = [...new Set((rateRows ?? []).map(r => r.hotel_id))];
+      const { data: hotelRows, error: hotelErr } = hotelIds.length > 0
+        ? await supabase.from("acc_hotels").select("id, event_id, active").in("id", hotelIds)
+        : { data: [], error: null };
+      if (hotelErr) throw hotelErr;
+      const hotelMap = new Map((hotelRows ?? []).map(h => [h.id, h]));
+      const rateMap = new Map((rateRows ?? []).map(r => [r.id, r]));
+      for (const item of accItems) {
+        const rate = rateMap.get(item.rate_id);
+        const hotel = rate ? hotelMap.get(rate.hotel_id) : null;
+        if (!rate || !rate.active || !hotel || !hotel.active || hotel.event_id !== event_id) {
+          return accFail("ACC_RATE_NOT_AVAILABLE");
+        }
+        accAmount += Number(rate.price_per_night ?? 0) * item.nights;
+      }
+      accAmount = r2(accAmount);
+    }
+
     // ── Configurable attendee fields: validate and collect custom values ──
     // Events with no configured extra fields skip every check below.
     const requiredPredefined: string[] = (Array.isArray(event.required_attendee_fields) ? event.required_attendee_fields : [])
@@ -296,8 +356,9 @@ Deno.serve(async (req) => {
     }
 
     const totalAmount = r2(lines.reduce((s, l) => s + l.netUnit * l.quantity, 0));
-    const isFree = totalAmount <= 0;
-    console.log("[create-order] Total:", totalAmount, "Discount:", discount?.id ?? "none", "Free:", isFree);
+    // A free ticket with paid accommodation is not a free order.
+    const isFree = totalAmount + accAmount <= 0;
+    console.log("[create-order] Total:", totalAmount, "Accommodation:", accAmount, "Discount:", discount?.id ?? "none", "Free:", isFree);
 
     const primary = attendeesList[0];
     const primaryPhone = primary.phone || null;
@@ -319,6 +380,7 @@ Deno.serve(async (req) => {
           institution: isCompany ? (company_name || null) : (att.institution || null),
           specialty: att.specialty || null,
           ...(customFieldDefs.length > 0 ? { custom_fields: customFieldsByAttendee[i] ?? {} } : {}),
+          ...(countryCodes[i] ? { country_code: countryCodes[i] } : {}),
           status: isFree ? "approved" : (isCompany && payment_method !== "stripe" ? "pending" : "approved"),
           payment_status: "pending",
           price_paid: ticketLine.netUnit,
@@ -394,6 +456,33 @@ Deno.serve(async (req) => {
       return json({ success: false, error: msg }, 400);
     }
 
+    // Accommodation: one atomic call reserves the rooms, inserts the accommodation items and adds
+    // their sum to orders.total_amount. Every attendee already has a ticket item on this order.
+    let finalTotal = totalAmount;
+    if (accItems.length > 0) {
+      const { data: accSum, error: accErr } = await supabase.rpc("acc_book_order", {
+        p_order_id: order.id,
+        p_items: accItems.map(a => ({
+          attendee_id: attendeeIds[a.attIdx],
+          rate_id: a.rate_id,
+          check_in: a.check_in,
+          check_out: a.check_out,
+          second_guest_name: a.second_guest_name,
+        })),
+      });
+      if (accErr) {
+        // Same rollback as rejected items: no orphan order/attendees (order_items cascade with the order)
+        await supabase.from("orders").delete().eq("id", order.id);
+        await supabase.from("attendees").delete().in("id", attendeeIds);
+        const msg = accErr.message || JSON.stringify(accErr);
+        console.error("[create-order] Accommodation rejected, rolled back:", msg);
+        const m = msg.match(/(ACC_[A-Z_]+)(?::\s*([0-9-]+))?/);
+        return json({ success: false, code: m?.[1] ?? "ACC_ERROR", ...(m?.[2] ? { detail: m[2] } : {}), error: msg }, 409);
+      }
+      const { data: fresh } = await supabase.from("orders").select("total_amount").eq("id", order.id).single();
+      finalTotal = fresh?.total_amount != null ? Number(fresh.total_amount) : r2(totalAmount + Number(accSum ?? 0));
+    }
+
     if (discount) {
       const { error: incErr } = await supabase.rpc("increment_discount_code_usage", { p_discount_code_id: discount.id });
       if (incErr) console.error("[create-order] increment usage failed:", incErr);
@@ -412,7 +501,8 @@ Deno.serve(async (req) => {
       order_number: order.order_number,
       primary_attendee_id: attendeeIds[0],
       attendee_ids: attendeeIds,
-      total_amount: totalAmount,
+      total_amount: finalTotal,
+      ...(accItems.length > 0 ? { accommodation_amount: r2(finalTotal - totalAmount) } : {}),
       discount_applied: !!discount,
       free: isFree,
     });

@@ -27,6 +27,9 @@ import { hr as hrLocale } from "date-fns/locale";
 import { COUNTRIES, getCountryZone } from '@/lib/countries';
 import { isValidHrOib, getExtraAttendeeFields, validateAttendeeFieldValue, buildAttendeePayload, type FieldError } from "@/lib/attendeeFields";
 import { AttendeeExtraFieldInput } from "@/components/event/AttendeeExtraFieldInput";
+import { AccommodationPicker } from "@/components/event/AccommodationPicker";
+import { useAccommodationOffer } from "@/hooks/useAccommodationOffer";
+import { accErrorMessage, formatAccDate, nightsLabel, rateLabel, resolveSelection, selectionError, selectionSummary, toPoolUse, type AccPoolUse, type AccSelection } from "@/lib/accommodation";
 
 function mapDiscountReason(reason: string | null | undefined, lang: string): string {
   const hr: Record<string, string> = {
@@ -63,6 +66,8 @@ interface AttendeeRow {
   requiredOwnedAttendeeId?: string;
   /** Values of the event's configurable extra fields, keyed by field key. */
   extra?: Record<string, string>;
+  /** Optional accommodation booking for this attendee (only when the event offers accommodation). */
+  accommodation?: AccSelection;
 }
 
 interface OwnedTicket {
@@ -110,6 +115,8 @@ export default function EventRegister() {
   const { data: event, isLoading: eventLoading, error: eventError } = useEvent(slug ?? "");
   const { data: rawTiers = [] } = useTicketTiers(event?.id);
   const { data: services = [], refetch: refetchServices } = useEventServices(event?.id);
+  // Accommodation offer: an empty list (or a failed call) means the form shows nothing new.
+  const { data: accOffer = [], refetch: refetchAccOffer } = useAccommodationOffer(event?.id);
 
   // Fetch real-time availability via RPC (capacity/sold/remaining/is_sold_out)
   const [availability, setAvailability] = useState<Array<{ tier_id: string; tier_name: string; capacity: number | null; sold: number; remaining: number | null; is_sold_out: boolean }>>([]);
@@ -664,6 +671,25 @@ export default function EventRegister() {
     });
   };
 
+  // ── Accommodation (only when the event offers it) ──
+  const accLang = lang === "hr" ? "hr" : "en";
+  const accOffered = accOffer.length > 0;
+  // A workshop row linked to a cart attendee is the same person: the room is booked on the main row.
+  const accEligible = (idx: number) => extraSourceIndex(idx) === idx;
+  const accSelections = attendees.map((a, idx) => (accOffered && accEligible(idx) ? a.accommodation : undefined));
+  const accResolved = accSelections.map(sel => resolveSelection(accOffer, sel));
+  const accOthers = (idx: number): AccPoolUse[] =>
+    accResolved.flatMap((r, i) => (r && i !== idx ? [toPoolUse(r, accSelections[i]!)] : []));
+  const setAttendeeAccommodation = (index: number, next: AccSelection | undefined) => {
+    setAttendees(prev => prev.map((row, i) => (i === index ? { ...row, accommodation: next } : row)));
+  };
+  const accSuccessLines = (a: AttendeeRow | undefined): { name: string; price: number }[] => {
+    const idx = a ? attendees.indexOf(a) : -1;
+    const r = idx >= 0 ? accResolved[idx] : null;
+    return r ? [{ name: selectionSummary(r, accSelections[idx]!, accLang), price: r.total }] : [];
+  };
+  const accommodationTotal = accResolved.reduce((sum, r) => sum + (r?.total ?? 0), 0);
+
   // Compute totals
   const ticketTotal = tiers.reduce((sum, tier) => {
     return sum + (tier.price ?? 0) * (ticketQuantities[tier.id] ?? 0);
@@ -673,7 +699,7 @@ export default function EventRegister() {
       .filter(s => att.selectedServiceIds.has(s.id))
       .reduce((s, svc) => s + Number(svc.price), 0);
   }, 0);
-  const grandTotal = ticketTotal + servicesTotal;
+  const grandTotal = ticketTotal + servicesTotal + accommodationTotal;
   const isFreeAfterDiscount = discountCheckStatus === "valid" && estimatedDiscount > 0 && grandTotal - estimatedDiscount <= 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -721,6 +747,17 @@ export default function EventRegister() {
         toast({ title: lang === "hr" ? "Provjerite označena polja sudionika." : "Please check the highlighted attendee fields.", variant: "destructive" });
         return;
       }
+    }
+
+    const accProblemIdx = accSelections.findIndex((sel, idx) => !!sel && selectionError(accOffer, sel, accOthers(idx)) !== null);
+    if (accProblemIdx >= 0) {
+      toast({
+        title: lang === "hr"
+          ? `Dovršite odabir smještaja za ulaznicu #${accProblemIdx + 1} ili ga uklonite.`
+          : `Please complete the accommodation choice for ticket #${accProblemIdx + 1} or remove it.`,
+        variant: "destructive",
+      });
+      return;
     }
 
     if (notificationCcEmail.trim() && !CC_EMAIL_RE.test(notificationCcEmail.trim())) {
@@ -791,6 +828,19 @@ export default function EventRegister() {
               phone: contactPhone || null,
               ticket_tier_id: a.tierId,
               services: Array.from(a.selectedServiceIds).map(sid => ({ service_id: sid, quantity: 1 })),
+              ...(accResolved[idx]
+                ? {
+                    accommodation: {
+                      rate_id: accSelections[idx]!.rateId,
+                      check_in: accSelections[idx]!.checkIn,
+                      check_out: accSelections[idx]!.checkOut,
+                      ...(accResolved[idx]!.rate.occupancy === 2 && accSelections[idx]!.secondGuestName.trim()
+                        ? { second_guest_name: accSelections[idx]!.secondGuestName.trim() }
+                        : {}),
+                    },
+                    country_code: accSelections[idx]!.countryCode || "HR",
+                  }
+                : {}),
             };
             if (extraFields.length === 0) return base;
             const extra = buildAttendeePayload(attendees[extraSourceIndex(idx)]?.extra, extraFields);
@@ -841,6 +891,12 @@ export default function EventRegister() {
           toast({ title: response.error || mapDiscountReason(response.reason, lang), variant: "destructive" });
           return;
         }
+        if (typeof response?.code === "string" && response.code.startsWith("ACC_")) {
+          toast({ title: accErrorMessage(response.code, response.detail, accLang), variant: "destructive" });
+          // Availability or the offer itself changed: reload it so the form shows the current state.
+          refetchAccOffer();
+          return;
+        }
         throw new Error(message);
       }
 
@@ -865,7 +921,7 @@ export default function EventRegister() {
           email: a.email,
           tierName: a.tierName,
           tierPrice: tiers.find(t => t.id === a.tierId)?.price ?? 0,
-          services: services.filter(s => a.selectedServiceIds.has(s.id)).map(s => ({ name: s.name, price: Number(s.price) })),
+          services: services.filter(s => a.selectedServiceIds.has(s.id)).map(s => ({ name: s.name, price: Number(s.price) })).concat(accSuccessLines(a)),
         }));
         setCurrentOrderId(data.order_id);
         setSuccess({
@@ -941,7 +997,7 @@ export default function EventRegister() {
             email: a.email,
             tierName: a.tierName,
             tierPrice: tier?.price ?? 0,
-            services: services.filter(s => a.selectedServiceIds.has(s.id)).map(s => ({ name: s.name, price: Number(s.price) })),
+            services: services.filter(s => a.selectedServiceIds.has(s.id)).map(s => ({ name: s.name, price: Number(s.price) })).concat(accSuccessLines(a)),
           };
         });
         setSuccess({
@@ -971,7 +1027,7 @@ export default function EventRegister() {
           email: a?.email ?? "",
           tierName: a?.tierName ?? "Ticket",
           tierPrice: tier?.price ?? 0,
-          services: a ? services.filter(s => a.selectedServiceIds.has(s.id)).map(s => ({ name: s.name, price: Number(s.price) })) : [],
+          services: a ? services.filter(s => a.selectedServiceIds.has(s.id)).map(s => ({ name: s.name, price: Number(s.price) })).concat(accSuccessLines(a)) : [],
         };
       });
       // Fallback if edge function doesn't return attendee_ids array
@@ -984,7 +1040,7 @@ export default function EventRegister() {
             email: a.email,
             tierName: a.tierName,
             tierPrice: tier?.price ?? 0,
-            services: services.filter(s => a.selectedServiceIds.has(s.id)).map(s => ({ name: s.name, price: Number(s.price) })),
+            services: services.filter(s => a.selectedServiceIds.has(s.id)).map(s => ({ name: s.name, price: Number(s.price) })).concat(accSuccessLines(a)),
           });
         });
       }
@@ -1460,6 +1516,52 @@ export default function EventRegister() {
                 </div>
               </div>
 
+              {/* ── Accommodation (optional, only when the event offers it) ── */}
+              {accOffered && (
+                <div className="mb-10">
+                  <h3 className="mb-4 text-lg font-semibold text-foreground">{lang === "hr" ? "Smještaj" : "Accommodation"}</h3>
+                  {totalTickets === 0 ? (
+                    <div className="rounded-lg border border-border bg-card p-4">
+                      <div className="space-y-2">
+                        {accOffer.map(h => (
+                          <div key={h.id} className="rounded-md border border-border px-3 py-2 text-sm opacity-60">
+                            <span className="text-muted-foreground">{h.name}</span>
+                            <span className="block text-xs text-muted-foreground">
+                              {lang === "hr" ? "od" : "from"} {Math.min(...h.rates.map(r => r.price_per_night)).toFixed(2)} {currency} {lang === "hr" ? "po sobi / noć" : "per room / night"}
+                              {" · "}{lang === "hr" ? "Minimalni boravak" : "Minimum stay"}: {nightsLabel(h.min_nights, accLang)}
+                              {h.booking_deadline ? ` · ${lang === "hr" ? "Rok za rezervaciju" : "Booking deadline"}: ${formatAccDate(h.booking_deadline)}` : ""}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                      <p className="mt-3 text-xs text-muted-foreground">
+                        {lang === "hr" ? "Najprije odaberite kotizaciju" : "Please select a ticket first"}
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      {attendees.map((att, idx) => accEligible(idx) && (
+                        <div key={idx} className="rounded-lg border border-border bg-card p-4">
+                          <p className="mb-3 text-sm font-medium text-primary break-words">
+                            {t("register.ticket")} #{idx + 1} — {tr((tiers.find(t2 => t2.id === att.tierId)?.translations ?? null) as Record<string, any> | null, lang, "name", att.tierName)}
+                            {(att.firstName || att.lastName) ? ` (${`${att.firstName} ${att.lastName}`.trim()})` : ""}
+                          </p>
+                          <AccommodationPicker
+                            idPrefix={`acc-${idx}`}
+                            offer={accOffer}
+                            value={att.accommodation}
+                            onChange={(next) => setAttendeeAccommodation(idx, next)}
+                            others={accOthers(idx)}
+                            lang={accLang}
+                            currency={currency}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* ── Additional Services ── */}
               {services.length > 0 && (
                 <div className="mb-10">
@@ -1930,6 +2032,15 @@ export default function EventRegister() {
                         <span className="font-medium text-foreground">{servicesTotal.toFixed(2)} {currency}</span>
                       </div>
                     )}
+                    {accResolved.map((r, idx) => r && (
+                      <div key={`acc-${idx}`} className="flex items-start justify-between gap-3 text-sm">
+                        <span className="text-muted-foreground break-words">
+                          {selectionSummary(r, accSelections[idx]!, accLang)}
+                          {attendees[idx]?.firstName || attendees[idx]?.lastName ? ` — ${`${attendees[idx].firstName} ${attendees[idx].lastName}`.trim()}` : ""}
+                        </span>
+                        <span className="shrink-0 font-medium text-foreground">{r.total.toFixed(2)} {currency}</span>
+                      </div>
+                    ))}
 
                     {/* ── Discount code ── */}
                     <div className="border-t border-border pt-3">
