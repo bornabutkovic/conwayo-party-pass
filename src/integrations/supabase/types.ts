@@ -14,6 +14,322 @@ export type Database = {
   }
   public: {
     Tables: {
+      acc_bookings: {
+        Row: {
+          attendee_id: string
+          check_in: string
+          check_out: string
+          created_at: string
+          id: string
+          never_release: boolean
+          nights: number | null
+          order_id: string | null
+          order_item_id: string | null
+          pool_id: string
+          price_per_night: number
+          rate_id: string
+          second_guest_name: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          attendee_id: string
+          check_in: string
+          check_out: string
+          created_at?: string
+          id?: string
+          never_release?: boolean
+          nights?: never
+          order_id?: string | null
+          order_item_id?: string | null
+          pool_id: string
+          price_per_night: number
+          rate_id: string
+          second_guest_name?: string | null
+          status?: string
+        }
+        Update: {
+          attendee_id?: string
+          check_in?: string
+          check_out?: string
+          created_at?: string
+          id?: string
+          never_release?: boolean
+          nights?: never
+          order_id?: string | null
+          order_item_id?: string | null
+          pool_id?: string
+          price_per_night?: number
+          rate_id?: string
+          second_guest_name?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "acc_bookings_attendee_id_fkey"
+            columns: ["attendee_id"]
+            isOneToOne: false
+            referencedRelation: "attendee_invoice_summary"
+            referencedColumns: ["attendee_id"]
+          },
+          {
+            foreignKeyName: "acc_bookings_attendee_id_fkey"
+            columns: ["attendee_id"]
+            isOneToOne: false
+            referencedRelation: "attendees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "acc_bookings_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "acc_bookings_order_item_id_fkey"
+            columns: ["order_item_id"]
+            isOneToOne: false
+            referencedRelation: "order_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "acc_bookings_pool_id_fkey"
+            columns: ["pool_id"]
+            isOneToOne: false
+            referencedRelation: "acc_room_pools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "acc_bookings_rate_id_fkey"
+            columns: ["rate_id"]
+            isOneToOne: false
+            referencedRelation: "acc_rates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      acc_hotels: {
+        Row: {
+          active: boolean
+          address: string | null
+          booking_deadline: string | null
+          country_code: string
+          display_order: number
+          event_id: string
+          id: string
+          min_nights: number
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          address?: string | null
+          booking_deadline?: string | null
+          country_code?: string
+          display_order?: number
+          event_id: string
+          id?: string
+          min_nights?: number
+          name: string
+        }
+        Update: {
+          active?: boolean
+          address?: string | null
+          booking_deadline?: string | null
+          country_code?: string
+          display_order?: number
+          event_id?: string
+          id?: string
+          min_nights?: number
+          name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "acc_hotels_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "acc_hotels_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "view_events_full"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      acc_pool_nights: {
+        Row: {
+          blocked: number
+          capacity: number
+          night: string
+          pool_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          blocked?: number
+          capacity: number
+          night: string
+          pool_id: string
+        }
+        Update: {
+          blocked?: number
+          capacity?: number
+          night?: string
+          pool_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "acc_pool_nights_pool_id_fkey"
+            columns: ["pool_id"]
+            isOneToOne: false
+            referencedRelation: "acc_room_pools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      acc_rates: {
+        Row: {
+          active: boolean
+          board: string
+          erp_code: string
+          hotel_id: string
+          id: string
+          occupancy: number
+          pool_id: string
+          price_per_night: number
+          translations: NonNullable<Json>
+          vat_rate: number
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          board: string
+          erp_code: string
+          hotel_id: string
+          id?: string
+          occupancy: number
+          pool_id: string
+          price_per_night: number
+          translations?: NonNullable<Json>
+          vat_rate: number
+        }
+        Update: {
+          active?: boolean
+          board?: string
+          erp_code?: string
+          hotel_id?: string
+          id?: string
+          occupancy?: number
+          pool_id?: string
+          price_per_night?: number
+          translations?: NonNullable<Json>
+          vat_rate?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "acc_rates_pool_id_hotel_id_fkey"
+            columns: ["pool_id", "hotel_id"]
+            isOneToOne: false
+            referencedRelation: "acc_room_pools"
+            referencedColumns: ["id", "hotel_id"]
+          },
+        ]
+      }
+      acc_room_pools: {
+        Row: {
+          hotel_id: string
+          id: string
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          hotel_id: string
+          id?: string
+          name: string
+        }
+        Update: {
+          hotel_id?: string
+          id?: string
+          name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "acc_room_pools_hotel_id_fkey"
+            columns: ["hotel_id"]
+            isOneToOne: false
+            referencedRelation: "acc_hotels"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      acc_roommate_claims: {
+        Row: {
+          attendee_id: string
+          booking_id: string | null
+          confirmed_at: string | null
+          event_id: string
+          id: string
+          stated_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          attendee_id: string
+          booking_id?: string | null
+          confirmed_at?: string | null
+          event_id: string
+          id?: string
+          stated_name: string
+        }
+        Update: {
+          attendee_id?: string
+          booking_id?: string | null
+          confirmed_at?: string | null
+          event_id?: string
+          id?: string
+          stated_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "acc_roommate_claims_attendee_id_fkey"
+            columns: ["attendee_id"]
+            isOneToOne: true
+            referencedRelation: "attendee_invoice_summary"
+            referencedColumns: ["attendee_id"]
+          },
+          {
+            foreignKeyName: "acc_roommate_claims_attendee_id_fkey"
+            columns: ["attendee_id"]
+            isOneToOne: true
+            referencedRelation: "attendees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "acc_roommate_claims_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "acc_bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "acc_roommate_claims_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "acc_roommate_claims_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "view_events_full"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       account_invites: {
         Row: {
           email: string
@@ -180,6 +496,7 @@ export type Database = {
           checked_in: boolean | null
           checked_in_by_token: string | null
           checkin_override: boolean
+          country_code: string | null
           created_at: string | null
           custom_fields: Json | null
           email: string | null
@@ -222,6 +539,7 @@ export type Database = {
           checked_in?: boolean | null
           checked_in_by_token?: string | null
           checkin_override?: boolean
+          country_code?: string | null
           created_at?: string | null
           custom_fields?: Json | null
           email?: string | null
@@ -263,6 +581,7 @@ export type Database = {
           checked_in?: boolean | null
           checked_in_by_token?: string | null
           checkin_override?: boolean
+          country_code?: string | null
           created_at?: string | null
           custom_fields?: Json | null
           email?: string | null
@@ -3771,6 +4090,24 @@ export type Database = {
       }
     }
     Functions: {
+      acc_book_order: {
+        Args: { p_items: Json; p_order_id: string }
+        Returns: number
+      }
+      acc_cancel: { Args: { p_booking_id: string }; Returns: undefined }
+      acc_public_offer: { Args: { p_event_id: string }; Returns: Json }
+      acc_reserve: {
+        Args: {
+          p_attendee_id: string
+          p_check_in: string
+          p_check_out: string
+          p_never_release?: boolean
+          p_order_id?: string
+          p_rate_id: string
+          p_second_guest?: string
+        }
+        Returns: string
+      }
       admin_add_attendee_services: {
         Args: {
           p_allow_over_capacity?: boolean
