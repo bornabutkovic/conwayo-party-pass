@@ -1023,6 +1023,8 @@ export type Database = {
       }
       discount_codes: {
         Row: {
+          accommodation_max_nights: number | null
+          applies_to_accommodation: boolean
           applies_to_all_services: boolean
           applies_to_all_tickets: boolean
           code: string
@@ -1041,6 +1043,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          accommodation_max_nights?: number | null
+          applies_to_accommodation?: boolean
           applies_to_all_services?: boolean
           applies_to_all_tickets?: boolean
           code: string
@@ -1058,6 +1062,8 @@ export type Database = {
           times_used?: number
         }
         Update: {
+          accommodation_max_nights?: number | null
+          applies_to_accommodation?: boolean
           applies_to_all_services?: boolean
           applies_to_all_tickets?: boolean
           code?: string
@@ -1401,6 +1407,7 @@ export type Database = {
           program_file_name: string | null
           program_file_url: string | null
           program_text: string | null
+          registration_options: NonNullable<Json>
           rejection_reason: string | null
           required_attendee_fields: string[] | null
           review_note: string | null
@@ -1470,6 +1477,7 @@ export type Database = {
           program_file_name?: string | null
           program_file_url?: string | null
           program_text?: string | null
+          registration_options?: NonNullable<Json>
           rejection_reason?: string | null
           required_attendee_fields?: string[] | null
           review_note?: string | null
@@ -1538,6 +1546,7 @@ export type Database = {
           program_file_name?: string | null
           program_file_url?: string | null
           program_text?: string | null
+          registration_options?: NonNullable<Json>
           rejection_reason?: string | null
           required_attendee_fields?: string[] | null
           review_note?: string | null
@@ -4090,11 +4099,31 @@ export type Database = {
       }
     }
     Functions: {
+      acc_admin_book: {
+        Args: {
+          p_attendee_id: string
+          p_check_in: string
+          p_check_out: string
+          p_complimentary?: boolean
+          p_payer?: Json
+          p_rate_id: string
+          p_second_guest?: string
+        }
+        Returns: Json
+      }
+      acc_apply_discount: {
+        Args: { p_code_id: string; p_order_id: string }
+        Returns: number
+      }
       acc_book_order: {
         Args: { p_items: Json; p_order_id: string }
         Returns: number
       }
       acc_cancel: { Args: { p_booking_id: string }; Returns: undefined }
+      acc_code_coverage: {
+        Args: { p_code: string; p_event_id: string }
+        Returns: Json
+      }
       acc_public_offer: { Args: { p_event_id: string }; Returns: Json }
       acc_reserve: {
         Args: {
@@ -4361,6 +4390,7 @@ export type Database = {
         }
         Returns: string
       }
+      event_accepts_uploads: { Args: { p_folder: string }; Returns: boolean }
       event_review_checklist: { Args: { p_event_id: string }; Returns: Json }
       expire_stale_orders: { Args: Record<PropertyKey, never>; Returns: Json }
       find_active_registrations: {
@@ -4525,6 +4555,7 @@ export type Database = {
       }
       mcp_session_check: { Args: Record<PropertyKey, never>; Returns: Json }
       normalize_phone_to_waid: { Args: { phone: string }; Returns: string }
+      notify_held_orders: { Args: Record<PropertyKey, never>; Returns: number }
       organizer_daily_digest: {
         Args: Record<PropertyKey, never>
         Returns: {
