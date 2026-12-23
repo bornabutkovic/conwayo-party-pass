@@ -187,6 +187,40 @@ export function selectionError(offer: AccHotel[], sel: AccSelection, others: Acc
   return rangeProblem(resolved.hotel, resolved.rate.pool_id, sel.checkIn, sel.checkOut, others);
 }
 
+/** What a validated discount code does for accommodation (acc_code_coverage RPC). */
+export interface AccCodeCoverage {
+  covers: boolean;
+  max_nights: number | null;
+  discount_type: string;
+  discount_value: number;
+}
+
+export function parseAccCodeCoverage(data: unknown): AccCodeCoverage | null {
+  const d = (Array.isArray(data) ? data[0] : data) as Record<string, any> | null | undefined;
+  if (!d || typeof d !== "object" || d.covers !== true) return null;
+  const max = Number(d.max_nights);
+  return {
+    covers: true,
+    max_nights: d.max_nights != null && Number.isFinite(max) && max > 0 ? max : null,
+    discount_type: String(d.discount_type ?? ""),
+    discount_value: Number(d.discount_value) || 0,
+  };
+}
+
+/**
+ * Display-only discount on one booking: the code covers at most max_nights nights; a percentage is
+ * taken from the price of those nights, a fixed amount is capped to it. The server decides the real amount.
+ */
+export function accommodationDiscount(resolved: AccResolved | null | undefined, coverage: AccCodeCoverage | null | undefined): number {
+  if (!resolved || !coverage?.covers || resolved.nights <= 0 || resolved.total <= 0) return 0;
+  const covered = Math.min(resolved.nights, coverage.max_nights ?? resolved.nights);
+  const coveredPrice = Math.round((resolved.total * covered / resolved.nights) * 100) / 100;
+  const raw = coverage.discount_type === "percentage"
+    ? Math.round(coveredPrice * coverage.discount_value) / 100
+    : Math.min(coveredPrice, coverage.discount_value);
+  return Math.max(0, Math.min(coveredPrice, raw));
+}
+
 export function toPoolUse(resolved: AccResolved, sel: AccSelection): AccPoolUse {
   return { poolId: resolved.rate.pool_id, checkIn: sel.checkIn, checkOut: sel.checkOut };
 }

@@ -15,7 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/hooks/use-toast";
-import { Loader2, Building2, UserIcon, CreditCard, Plus, Minus, CheckCircle2, LogIn, CalendarDays, MapPin, Lock } from "lucide-react";
+import { Loader2, Building2, UserIcon, CreditCard, Plus, Minus, CheckCircle2, LogIn, CalendarDays, MapPin, Lock, HandCoins, Landmark } from "lucide-react";
 import { Link } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { OrderConfirmation } from "@/components/event/OrderConfirmation";
@@ -25,11 +25,16 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { format } from "date-fns";
 import { hr as hrLocale } from "date-fns/locale";
 import { COUNTRIES, getCountryZone } from '@/lib/countries';
-import { isValidHrOib, getExtraAttendeeFields, validateAttendeeFieldValue, buildAttendeePayload, type FieldError } from "@/lib/attendeeFields";
+import { isValidHrOib, getExtraAttendeeFields, validateAttendeeFieldValue, buildAttendeePayload, visibleAttendeeFields, type FieldError } from "@/lib/attendeeFields";
+import { parseRegistrationOptions } from "@/lib/registrationOptions";
+import { AccommodationPayerFields, accommodationPayerError, EMPTY_ACCOMMODATION_PAYER, type AccommodationPayer } from "@/components/event/AccommodationPayerFields";
 import { AttendeeExtraFieldInput } from "@/components/event/AttendeeExtraFieldInput";
 import { AccommodationPicker } from "@/components/event/AccommodationPicker";
 import { useAccommodationOffer } from "@/hooks/useAccommodationOffer";
-import { accErrorMessage, formatAccDate, nightsLabel, rateLabel, resolveSelection, selectionError, selectionSummary, toPoolUse, type AccPoolUse, type AccSelection } from "@/lib/accommodation";
+import { accErrorMessage, accommodationDiscount, formatAccDate, nightsLabel, parseAccCodeCoverage, rateLabel, resolveSelection, selectionError, selectionSummary, toPoolUse, type AccCodeCoverage, type AccPoolUse, type AccSelection } from "@/lib/accommodation";
+
+/** Who pays: "sponsor" and "organizer" are per-event opt-ins and are both sent to the server as payer_type "sponsor". */
+type PayerChoice = "individual" | "company" | "sponsor" | "organizer";
 
 function mapDiscountReason(reason: string | null | undefined, lang: string): string {
   const hr: Record<string, string> = {
@@ -68,6 +73,8 @@ interface AttendeeRow {
   extra?: Record<string, string>;
   /** Optional accommodation booking for this attendee (only when the event offers accommodation). */
   accommodation?: AccSelection;
+  /** Shares a room that another person already booked and paid: that person's name (undefined = not chosen). */
+  roommateName?: string;
 }
 
 interface OwnedTicket {
@@ -97,11 +104,15 @@ interface SuccessData {
   tierName: string;
   price: number;
   currency: string;
-  payerType: "individual" | "company";
+  payerType: PayerChoice;
   allAttendees: SuccessAttendeeInfo[];
   totalAmount: number;
   discountAmount?: number;
   isFree?: boolean;
+  /** Sponsor/organizer payer: nothing to pay now, the technical organizer confirms the registration. */
+  pendingConfirmation?: boolean;
+  /** Extra note for the confirmation screen (e.g. a separate accommodation quote will follow). */
+  notice?: string;
 }
 
 const CC_EMAIL_RE = /^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/;
@@ -182,7 +193,14 @@ export default function EventRegister() {
   const oibLookupLoggedRef = useRef(false);
 
   // Billing form
-  const [payerType, setPayerType] = useState<"individual" | "company">("individual");
+  const [payerType, setPayerType] = useState<PayerChoice>("individual");
+  const [sponsorName, setSponsorName] = useState("");
+  // Separate payer for accommodation (only when the event allows it and a room is selected)
+  const [accPayer, setAccPayer] = useState<AccommodationPayer>(EMPTY_ACCOMMODATION_PAYER);
+  // Document uploads in progress (submit waits for them)
+  const [uploadingCount, setUploadingCount] = useState(0);
+  // What the applied discount code does for accommodation (null = nothing)
+  const [accCoverage, setAccCoverage] = useState<AccCodeCoverage | null>(null);
   const [payerName, setPayerName] = useState("");
   const [companyName, setCompanyName] = useState("");
   const [companyOib, setCompanyOib] = useState("");
@@ -259,6 +277,8 @@ export default function EventRegister() {
       if (s.countryName) setCountryName(s.countryName);
       if (s.contactPhone) setContactPhone(s.contactPhone);
       if (s.notificationCcEmail) setNotificationCcEmail(s.notificationCcEmail);
+      if (s.sponsorName) setSponsorName(s.sponsorName);
+      if (s.accPayer && typeof s.accPayer === "object") setAccPayer({ ...EMPTY_ACCOMMODATION_PAYER, ...s.accPayer });
     } catch { /* ignore corrupt data */ }
   }, [slug]);
 
@@ -327,10 +347,20 @@ export default function EventRegister() {
         })),
         payerType, payerName, companyName, companyOib, billingEmail, poNumber, companyPaymentMethod,
         street, city, postalCode, countryCode, countryName, contactPhone, notificationCcEmail,
+        sponsorName, accPayer,
       };
       sessionStorage.setItem(`checkout_state_${slug}`, JSON.stringify(state));
     } catch { /* storage full, ignore */ }
-  }, [slug, ticketQuantities, attendees, payerType, payerName, companyName, companyOib, billingEmail, poNumber, companyPaymentMethod, street, city, postalCode, countryCode, countryName, contactPhone, notificationCcEmail]);
+  }, [slug, ticketQuantities, attendees, payerType, payerName, companyName, companyOib, billingEmail, poNumber, companyPaymentMethod, street, city, postalCode, countryCode, countryName, contactPhone, notificationCcEmail, sponsorName, accPayer]);
+
+  // Sponsor / organizer payer is a per-event opt-in: fall back when the event does not offer the saved choice.
+  const regOptions = useMemo(() => parseRegistrationOptions((event as any)?.registration_options), [event]);
+  useEffect(() => {
+    if (!event) return;
+    if ((payerType === "sponsor" && !regOptions.sponsorPayer) || (payerType === "organizer" && !regOptions.organizerPayerName)) {
+      setPayerType("individual");
+    }
+  }, [event, payerType, regOptions]);
 
   // Close country dropdown on outside click
   useEffect(() => {
@@ -455,6 +485,7 @@ export default function EventRegister() {
   const applyDiscountCode = async () => {
     if (!event?.id || !discountCodeInput.trim()) return;
     setDiscountCheckStatus("checking");
+    setAccCoverage(null);
     const { data, error } = await supabase.rpc("validate_discount_code", {
       p_event_id: event.id,
       p_code: discountCodeInput.trim(),
@@ -475,6 +506,16 @@ export default function EventRegister() {
         target_ticket_tier_ids: result.target_ticket_tier_ids ?? [],
         target_event_service_ids: result.target_event_service_ids ?? [],
       });
+      // Does the code also discount accommodation? Display only; the server applies the real discount.
+      try {
+        const { data: cov, error: covErr } = await (supabase.rpc as any)("acc_code_coverage", {
+          p_event_id: event.id,
+          p_code: discountCodeInput.trim(),
+        });
+        setAccCoverage(covErr ? null : parseAccCodeCoverage(cov));
+      } catch {
+        setAccCoverage(null);
+      }
     }
   };
 
@@ -550,6 +591,16 @@ export default function EventRegister() {
     const srcIdx = required ? attendees.indexOf(required) : -1;
     return srcIdx >= 0 ? srcIdx : idx;
   };
+  // Fields that apply to a row: conditional fields depend on the row's other answers and on the ticket tiers
+  // of that person (the row itself plus workshop rows linked to it).
+  const extraFieldsFor = (idx: number) =>
+    visibleAttendeeFields(
+      extraFields,
+      attendees[idx]?.extra,
+      attendees.flatMap((row, i) => (extraSourceIndex(i) === idx ? [row.tierId] : [])),
+    );
+  const isThirdPartyPayer = payerType === "sponsor" || payerType === "organizer";
+  const trackUpload = (uploading: boolean) => setUploadingCount(c => Math.max(0, c + (uploading ? 1 : -1)));
   const updateAttendeeExtra = (index: number, key: string, value: string) => {
     setAttendees(prev => prev.map((row, i) => i === index ? { ...row, extra: { ...(row.extra ?? {}), [key]: value } } : row));
     setExtraFieldErrors(prev => {
@@ -681,14 +732,32 @@ export default function EventRegister() {
   const accOthers = (idx: number): AccPoolUse[] =>
     accResolved.flatMap((r, i) => (r && i !== idx ? [toPoolUse(r, accSelections[i]!)] : []));
   const setAttendeeAccommodation = (index: number, next: AccSelection | undefined) => {
-    setAttendees(prev => prev.map((row, i) => (i === index ? { ...row, accommodation: next } : row)));
+    // Booking a room and sharing someone else's room exclude each other.
+    setAttendees(prev => prev.map((row, i) => (i === index ? { ...row, accommodation: next, ...(next ? { roommateName: undefined } : {}) } : row)));
   };
+  const setAttendeeRoommate = (index: number, name: string | undefined) => {
+    setAttendees(prev => prev.map((row, i) => (i === index
+      ? { ...row, roommateName: name, ...(name !== undefined ? { accommodation: undefined } : {}) }
+      : row)));
+  };
+  const roommateFor = (idx: number): string | undefined =>
+    regOptions.roommateNote && accOffered && accEligible(idx) && !accSelections[idx] ? attendees[idx]?.roommateName : undefined;
   const accSuccessLines = (a: AttendeeRow | undefined): { name: string; price: number }[] => {
+    // Billed to a separate payer: not part of this order, the confirmation shows a note instead.
+    if (accSeparate) return [];
     const idx = a ? attendees.indexOf(a) : -1;
     const r = idx >= 0 ? accResolved[idx] : null;
     return r ? [{ name: selectionSummary(r, accSelections[idx]!, accLang), price: r.total }] : [];
   };
   const accommodationTotal = accResolved.reduce((sum, r) => sum + (r?.total ?? 0), 0);
+  const accRoomSelected = accResolved.some(r => !!r);
+  // Accommodation on a separate order for another payer: it is then not part of this payer's total.
+  const accPayerOffered = regOptions.accommodationPayer && accRoomSelected;
+  const accSeparate = accPayerOffered && accPayer.enabled;
+  // Display-only accommodation discount of the applied code (the server computes the real one).
+  const accDiscount = discountCheckStatus === "valid" && accCoverage
+    ? Math.round(accResolved.reduce((sum, r) => sum + accommodationDiscount(r, accCoverage), 0) * 100) / 100
+    : 0;
 
   // Compute totals
   const ticketTotal = tiers.reduce((sum, tier) => {
@@ -699,8 +768,10 @@ export default function EventRegister() {
       .filter(s => att.selectedServiceIds.has(s.id))
       .reduce((s, svc) => s + Number(svc.price), 0);
   }, 0);
-  const grandTotal = ticketTotal + servicesTotal + accommodationTotal;
-  const isFreeAfterDiscount = discountCheckStatus === "valid" && estimatedDiscount > 0 && grandTotal - estimatedDiscount <= 0;
+  const grandTotal = ticketTotal + servicesTotal + (accSeparate ? 0 : accommodationTotal);
+  const totalDiscount = estimatedDiscount + (accSeparate ? 0 : accDiscount);
+  // Sponsor / organizer payers are never free automatically.
+  const isFreeAfterDiscount = !isThirdPartyPayer && discountCheckStatus === "valid" && totalDiscount > 0 && grandTotal - totalDiscount <= 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -737,7 +808,7 @@ export default function EventRegister() {
       const fieldErrors: Record<string, FieldError> = {};
       attendees.forEach((_, idx) => {
         if (extraSourceIndex(idx) !== idx) return;
-        for (const f of extraFields) {
+        for (const f of extraFieldsFor(idx)) {
           const err = validateAttendeeFieldValue(f, attendees[idx].extra?.[f.key]);
           if (err) fieldErrors[`${idx}:${f.key}`] = err;
         }
@@ -758,6 +829,34 @@ export default function EventRegister() {
         variant: "destructive",
       });
       return;
+    }
+
+    const roommateProblemIdx = attendees.findIndex((_, idx) => roommateFor(idx) !== undefined && !roommateFor(idx)!.trim());
+    if (roommateProblemIdx >= 0) {
+      toast({
+        title: lang === "hr"
+          ? `Upišite ime i prezime osobe s kojom dijelite sobu (ulaznica #${roommateProblemIdx + 1}).`
+          : `Enter the first and last name of your roommate (ticket #${roommateProblemIdx + 1}).`,
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (uploadingCount > 0) {
+      toast({ title: lang === "hr" ? "Pričekajte da se dokument učita." : "Please wait for the document to finish uploading.", variant: "destructive" });
+      return;
+    }
+
+    if (payerType === "sponsor" && !sponsorName.trim()) {
+      toast({ title: lang === "hr" ? "Upišite naziv sponzora." : "Enter the sponsor name.", variant: "destructive" });
+      return;
+    }
+    if (accSeparate) {
+      const accPayerProblem = accommodationPayerError(accPayer, accLang);
+      if (accPayerProblem) {
+        toast({ title: accPayerProblem, variant: "destructive" });
+        return;
+      }
     }
 
     if (notificationCcEmail.trim() && !CC_EMAIL_RE.test(notificationCcEmail.trim())) {
@@ -818,7 +917,25 @@ export default function EventRegister() {
       const { data, error } = await supabase.functions.invoke("create-order", {
         body: {
           event_id: event.id,
-          payer_type: payerType,
+          payer_type: isThirdPartyPayer ? "sponsor" : payerType,
+          ...(payerType === "organizer" ? { payer_is_organizer: true } : {}),
+          ...(accSeparate
+            ? {
+                accommodation_payer: accPayer.type === "sponsor"
+                  ? { type: "sponsor", name: accPayer.name.trim() }
+                  : {
+                      type: "company",
+                      name: accPayer.name.trim(),
+                      oib: accPayer.oib.trim(),
+                      address: accPayer.address.trim(),
+                      city: accPayer.city.trim(),
+                      postal_code: accPayer.postalCode.trim(),
+                      country_code: accPayer.countryCode,
+                      country_name: COUNTRIES.find(c => c.code === accPayer.countryCode)?.name ?? accPayer.countryCode,
+                      billing_email: accPayer.billingEmail.trim(),
+                    },
+              }
+            : {}),
           lang,
           attendees: attendees.map((a, idx) => {
             const base = {
@@ -841,9 +958,12 @@ export default function EventRegister() {
                     country_code: accSelections[idx]!.countryCode || "HR",
                   }
                 : {}),
+              ...(roommateFor(idx) !== undefined ? { roommate_name: roommateFor(idx)!.trim() } : {}),
             };
             if (extraFields.length === 0) return base;
-            const extra = buildAttendeePayload(attendees[extraSourceIndex(idx)]?.extra, extraFields);
+            // Only fields that apply to this row (its answers and its own ticket tier) are sent.
+            const sourceExtra = attendees[extraSourceIndex(idx)]?.extra;
+            const extra = buildAttendeePayload(sourceExtra, visibleAttendeeFields(extraFields, sourceExtra, a.tierId));
             const has = (k: string) => extraFields.some(f => f.key === k);
             return {
               ...base,
@@ -859,14 +979,14 @@ export default function EventRegister() {
           payer_postal_code: postalCode,
           payer_country_code: countryCode,
           payer_country_name: countryName,
-          payer_name: payerType === "company" ? companyName : payerName,
+          payer_name: payerType === "company" ? companyName : payerType === "sponsor" ? sponsorName.trim() : payerType === "organizer" ? undefined : payerName,
           company_name: payerType === "company" ? companyName : undefined,
           company_oib: payerType === "company" ? companyOib : undefined,
           billing_email: payerType === "company"
             ? (billingEmail || attendees[0]?.email)
             : (individualBillingEmail || attendees[0]?.email),
           po_number: payerType === "company" ? poNumber : undefined,
-          payment_method: payerType === "company" ? companyPaymentMethod : individualPaymentMethod,
+          payment_method: isThirdPartyPayer ? "invoice" : payerType === "company" ? companyPaymentMethod : individualPaymentMethod,
           profile_id: user?.id || null,
           terms_accepted: true,
           terms_accepted_at: new Date().toISOString(),
@@ -913,6 +1033,41 @@ export default function EventRegister() {
         ? data.discount_applied
         : Number(data.discount_applied?.amount ?? data.discount_applied?.discount_amount ?? Math.max(0, grandTotal - serverTotal));
 
+      // Accommodation on a separate order: tell the user a separate quote follows.
+      const accNotice = data.accommodation_order_id
+        ? (lang === "hr"
+            ? `Smještaj se vodi kao zasebna narudžba${data.accommodation_order_number ? ` #${data.accommodation_order_number}` : ""}. Platitelju smještaja bit će poslana zasebna ponuda za smještaj.`
+            : `Accommodation is handled as a separate order${data.accommodation_order_number ? ` #${data.accommodation_order_number}` : ""}. A separate quote for the accommodation will be sent to the accommodation payer.`)
+        : undefined;
+
+      // Sponsor / organizer payer: no quote and no card payment here — the technical organizer confirms it.
+      if (isThirdPartyPayer) {
+        setCurrentOrderId(data.order_id);
+        setSuccess({
+          attendeeId: data.primary_attendee_id,
+          attendeeName: `${attendees[0]?.firstName} ${attendees[0]?.lastName}`,
+          eventName: event.name,
+          tierName: attendees[0]?.tierName ?? "Ticket",
+          price: serverTotal,
+          currency,
+          payerType,
+          allAttendees: attendees.map(a => ({
+            firstName: a.firstName,
+            lastName: a.lastName,
+            email: a.email,
+            tierName: a.tierName,
+            tierPrice: tiers.find(t => t.id === a.tierId)?.price ?? 0,
+            services: services.filter(s => a.selectedServiceIds.has(s.id)).map(s => ({ name: s.name, price: Number(s.price) })).concat(accSuccessLines(a)),
+          })),
+          totalAmount: serverTotal,
+          discountAmount,
+          pendingConfirmation: true,
+          notice: accNotice,
+        });
+        if (slug) sessionStorage.removeItem(`checkout_state_${slug}`);
+        return;
+      }
+
       if (data.free === true) {
         const freeAtts: SuccessAttendeeInfo[] = attendees.map((a, idx) => ({
           id: data.attendee_ids?.[idx],
@@ -936,6 +1091,7 @@ export default function EventRegister() {
           totalAmount: 0,
           discountAmount,
           isFree: true,
+          notice: accNotice,
         });
         if (slug) sessionStorage.removeItem(`checkout_state_${slug}`);
         return;
@@ -1011,6 +1167,7 @@ export default function EventRegister() {
           allAttendees: allAtts,
           totalAmount: data.total_amount ?? grandTotal,
           discountAmount,
+          notice: accNotice,
         });
         setInvoiceSuccess(true);
         if (slug) sessionStorage.removeItem(`checkout_state_${slug}`);
@@ -1055,6 +1212,7 @@ export default function EventRegister() {
         allAttendees: allAtts,
         totalAmount: data.total_amount ?? grandTotal,
         discountAmount,
+        notice: accNotice,
       };
       setCurrentOrderId(data.order_id);
       setSuccess(successData);
@@ -1162,6 +1320,7 @@ export default function EventRegister() {
         billingEmail={billingEmail || attendees[0]?.email}
         companyName={companyName}
         discountAmount={success.discountAmount}
+        notice={success.notice}
       />
     );
   }
@@ -1184,7 +1343,17 @@ export default function EventRegister() {
         isPaid={success.isFree}
         freeMessage={success.isFree ? (lang === "hr" ? "Kotizacija je besplatna — ulaznica je poslana na email" : "Registration is free — your ticket has been sent to your email") : undefined}
         redirectingToStripe={redirectingToStripe}
-        onPayNow={success.isFree ? undefined : () => triggerStripeCheckout()}
+        onPayNow={success.isFree || success.pendingConfirmation ? undefined : () => triggerStripeCheckout()}
+        notice={success.notice}
+        pendingConfirmation={success.pendingConfirmation
+          ? {
+              title: lang === "hr" ? "Prijava je zaprimljena" : "Registration received",
+              message: lang === "hr"
+                ? "Vaša prijava je zaprimljena. Tehnički organizator će je potvrditi i javiti vam se e-mailom."
+                : "Your registration has been received. The technical organizer will confirm it and contact you by e-mail.",
+              badge: lang === "hr" ? "Čeka potvrdu" : "Awaiting confirmation",
+            }
+          : undefined}
       />
     );
   }
@@ -1554,6 +1723,9 @@ export default function EventRegister() {
                             others={accOthers(idx)}
                             lang={accLang}
                             currency={currency}
+                            roommateEnabled={regOptions.roommateNote}
+                            roommateName={regOptions.roommateNote ? att.roommateName : undefined}
+                            onRoommateChange={(name) => setAttendeeRoommate(idx, name)}
                           />
                         </div>
                       ))}
@@ -1648,8 +1820,8 @@ export default function EventRegister() {
                   <h3 className="mb-4 text-lg font-semibold text-foreground">{t("register.whoPaying")}</h3>
                   <RadioGroup
                     value={payerType}
-                    onValueChange={(v) => setPayerType(v as "individual" | "company")}
-                    className="grid grid-cols-2 gap-4"
+                    onValueChange={(v) => setPayerType(v as PayerChoice)}
+                    className={regOptions.sponsorPayer || regOptions.organizerPayerName ? "grid grid-cols-1 gap-4 sm:grid-cols-2" : "grid grid-cols-2 gap-4"}
                   >
                     <label
                       htmlFor="type-individual"
@@ -1679,6 +1851,40 @@ export default function EventRegister() {
                         <span className="font-medium text-foreground">{t("register.company")}</span>
                       </div>
                     </label>
+                    {regOptions.sponsorPayer && (
+                      <label
+                        htmlFor="type-sponsor"
+                        className={`flex cursor-pointer items-center gap-3 rounded-lg border-2 p-4 transition-colors ${
+                          payerType === "sponsor"
+                            ? "border-primary bg-primary/5"
+                            : "border-border bg-card hover:border-muted-foreground/30"
+                        }`}
+                      >
+                        <RadioGroupItem value="sponsor" id="type-sponsor" />
+                        <div className="flex items-center gap-2">
+                          <HandCoins className="h-4 w-4 text-muted-foreground" />
+                          <span className="font-medium text-foreground">{lang === "hr" ? "Sponzor" : "Sponsor"}</span>
+                        </div>
+                      </label>
+                    )}
+                    {regOptions.organizerPayerName && (
+                      <label
+                        htmlFor="type-organizer"
+                        className={`flex cursor-pointer items-center gap-3 rounded-lg border-2 p-4 transition-colors ${
+                          payerType === "organizer"
+                            ? "border-primary bg-primary/5"
+                            : "border-border bg-card hover:border-muted-foreground/30"
+                        }`}
+                      >
+                        <RadioGroupItem value="organizer" id="type-organizer" />
+                        <div className="flex min-w-0 items-center gap-2">
+                          <Landmark className="h-4 w-4 shrink-0 text-muted-foreground" />
+                          <span className="font-medium text-foreground break-words">
+                            {lang === "hr" ? `${regOptions.organizerPayerName} pokriva kotizaciju` : `${regOptions.organizerPayerName} covers the fee`}
+                          </span>
+                        </div>
+                      </label>
+                    )}
                   </RadioGroup>
                 </div>
 
@@ -1757,9 +1963,9 @@ export default function EventRegister() {
                               />
                             </div>
                           </div>
-                          {extraFields.length > 0 && extraSourceIndex(idx) === idx && (
+                          {extraSourceIndex(idx) === idx && extraFieldsFor(idx).length > 0 && (
                             <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                              {extraFields.map(f => (
+                              {extraFieldsFor(idx).map(f => (
                                 <AttendeeExtraFieldInput
                                   key={f.key}
                                   id={`att-${idx}-${f.key}`}
@@ -1769,6 +1975,8 @@ export default function EventRegister() {
                                   lang={lang === "en" ? "en" : "hr"}
                                   error={extraFieldErrors[`${idx}:${f.key}`]}
                                   labelClassName="text-xs"
+                                  eventId={event.id}
+                                  onUploadingChange={trackUpload}
                                 />
                               ))}
                             </div>
@@ -1819,6 +2027,25 @@ export default function EventRegister() {
                 <div>
                   <h3 className="mb-4 text-lg font-semibold text-foreground">{t("register.billingInfo")}</h3>
 
+                  {isThirdPartyPayer ? (
+                    <div className="space-y-3">
+                      {payerType === "sponsor" && (
+                        <div>
+                          <Label htmlFor="sponsor_name">{lang === "hr" ? "Naziv sponzora" : "Sponsor name"} *</Label>
+                          <Input id="sponsor_name" value={sponsorName} maxLength={200} onChange={(e) => setSponsorName(e.target.value)} />
+                        </div>
+                      )}
+                      <p className="text-sm text-muted-foreground">
+                        {payerType === "organizer"
+                          ? (lang === "hr"
+                              ? `Kotizaciju pokriva ${regOptions.organizerPayerName}. Sada ne plaćate ništa — tehnički organizator će potvrditi vašu prijavu.`
+                              : `The fee is covered by ${regOptions.organizerPayerName}. You pay nothing now — the technical organizer will confirm your registration.`)
+                          : (lang === "hr"
+                              ? "Sada ne plaćate ništa — tehnički organizator će potvrditi vašu prijavu sa sponzorom."
+                              : "You pay nothing now — the technical organizer will confirm your registration with the sponsor.")}
+                      </p>
+                    </div>
+                  ) : (
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="sm:col-span-2">
                       <Label htmlFor="payer_name">{t("register.payerName")} *</Label>
@@ -2003,7 +2230,13 @@ export default function EventRegister() {
                       </>
                     )}
                   </div>
+                  )}
                 </div>
+
+                {/* ── Separate accommodation payer (opt-in, only with a selected room) ── */}
+                {accPayerOffered && (
+                  <AccommodationPayerFields value={accPayer} onChange={setAccPayer} lang={accLang} />
+                )}
 
                 {/* ── Order Summary ── */}
                 {totalTickets > 0 && (
@@ -2091,16 +2324,23 @@ export default function EventRegister() {
                         </div>
                     </div>
 
-                    {estimatedDiscount > 0 && (
+                    {totalDiscount > 0 && (
                       <div className="flex items-center justify-between text-sm">
                         <span className="text-green-600">{lang === "hr" ? "Popust" : "Discount"}</span>
-                        <span className="font-medium text-green-600">-{estimatedDiscount.toFixed(2)} {currency}</span>
+                        <span className="font-medium text-green-600">-{totalDiscount.toFixed(2)} {currency}</span>
                       </div>
+                    )}
+                    {accSeparate && (
+                      <p className="text-xs text-muted-foreground">
+                        {lang === "hr"
+                          ? `Smještaj (${(accommodationTotal - accDiscount).toFixed(2)} ${currency}${accDiscount > 0 ? ", nakon popusta" : ""}) plaća drugi platitelj i nije uključen u ukupni iznos; za njega slijedi zasebna ponuda.`
+                          : `Accommodation (${(accommodationTotal - accDiscount).toFixed(2)} ${currency}${accDiscount > 0 ? ", after discount" : ""}) is paid by another payer and is not included in the total; a separate quote will follow.`}
+                      </p>
                     )}
 
                     <div className="border-t border-border pt-2 flex items-center justify-between">
                       <span className="font-semibold text-foreground">{t("register.total")}</span>
-                      <span className="text-2xl font-bold text-primary">{(grandTotal - estimatedDiscount).toFixed(2)} {currency}</span>
+                      <span className="text-2xl font-bold text-primary">{(grandTotal - totalDiscount).toFixed(2)} {currency}</span>
                     </div>
                   </div>
                 )}
@@ -2182,16 +2422,18 @@ export default function EventRegister() {
                 </Dialog>
 
 
-                <Button type="submit" size="lg" className="w-full text-lg" disabled={submitting || totalTickets === 0 || !termsAccepted || !gdprConsentAccepted}>
+                <Button type="submit" size="lg" className="w-full text-lg" disabled={submitting || uploadingCount > 0 || totalTickets === 0 || !termsAccepted || !gdprConsentAccepted}>
                   {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                   {submitting
                     ? t("register.processing")
+                    : isThirdPartyPayer
+                    ? (lang === "hr" ? "Pošalji prijavu" : "Submit registration")
                     : isFreeAfterDiscount
                     ? (lang === "hr" ? "Registriraj se" : "Register")
                     : ((payerType === "company" && companyPaymentMethod === "invoice") ||
                        (payerType === "individual" && individualPaymentMethod === "invoice"))
-                      ? `${t("register.requestInvoice")} — ${(grandTotal - estimatedDiscount).toFixed(2)} ${currency}`
-                      : `${t("register.registerAndPay")} — ${(grandTotal - estimatedDiscount).toFixed(2)} ${currency}`}
+                      ? `${t("register.requestInvoice")} — ${(grandTotal - totalDiscount).toFixed(2)} ${currency}`
+                      : `${t("register.registerAndPay")} — ${(grandTotal - totalDiscount).toFixed(2)} ${currency}`}
                 </Button>
               </form>
             </>

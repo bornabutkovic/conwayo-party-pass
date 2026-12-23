@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import {
   accErrorMessage,
+  accommodationDiscount,
+  parseAccCodeCoverage,
   arrivalOptions,
   departureOptions,
   freeRooms,
@@ -83,5 +85,30 @@ describe("accommodation offer", () => {
     expect(accErrorMessage("ACC_MIN_NIGHTS", "2", "en")).toContain("2 nights");
     expect(accErrorMessage("ACC_DEADLINE_PASSED", null, "hr")).toBe("Rok za rezervaciju smještaja je istekao.");
     expect(accErrorMessage("ACC_SOMETHING_NEW", null, "en")).toContain("failed");
+  });
+});
+
+describe("accommodation discount of a code", () => {
+  const stay = { nights: 3, total: 300 } as any; // 100 per night
+  const cov = (p: Partial<{ max_nights: number | null; discount_type: string; discount_value: number }>) =>
+    ({ covers: true, max_nights: null, discount_type: "percentage", discount_value: 100, ...p });
+
+  it("takes a percentage of the covered nights only", () => {
+    expect(accommodationDiscount(stay, cov({}))).toBe(300);
+    expect(accommodationDiscount(stay, cov({ max_nights: 2 }))).toBe(200);
+    expect(accommodationDiscount(stay, cov({ max_nights: 2, discount_value: 50 }))).toBe(100);
+    expect(accommodationDiscount(stay, cov({ max_nights: 5 }))).toBe(300);
+  });
+
+  it("caps a fixed amount to the price of the covered nights", () => {
+    expect(accommodationDiscount(stay, cov({ discount_type: "fixed", discount_value: 80 }))).toBe(80);
+    expect(accommodationDiscount(stay, cov({ discount_type: "fixed", discount_value: 500, max_nights: 1 }))).toBe(100);
+  });
+
+  it("gives nothing when the code does not cover accommodation", () => {
+    expect(accommodationDiscount(stay, null)).toBe(0);
+    expect(parseAccCodeCoverage({ covers: false })).toBeNull();
+    expect(parseAccCodeCoverage({ covers: true, max_nights: 2, discount_type: "percentage", discount_value: "100" }))
+      .toEqual({ covers: true, max_nights: 2, discount_type: "percentage", discount_value: 100 });
   });
 });

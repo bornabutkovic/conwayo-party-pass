@@ -27,10 +27,16 @@ interface AccommodationPickerProps {
   others: AccPoolUse[];
   lang: AccLang;
   currency: string;
+  /** Offer the "I share a room someone else already booked" option (event opt-in). */
+  roommateEnabled?: boolean;
+  /** Name of the person who booked the shared room; undefined = option not chosen. */
+  roommateName?: string;
+  onRoommateChange?: (name: string | undefined) => void;
 }
 
 /** Optional accommodation booking for one attendee: hotel, room type, dates, roommate and country. */
-export function AccommodationPicker({ idPrefix, offer, value, onChange, others, lang, currency }: AccommodationPickerProps) {
+export function AccommodationPicker({ idPrefix, offer, value, onChange, others, lang, currency, roommateEnabled, roommateName, onRoommateChange }: AccommodationPickerProps) {
+  const sharing = !!roommateEnabled && roommateName !== undefined;
   const L = (hr: string, en: string) => (lang === "hr" ? hr : en);
   const money = (n: number) => `${n.toFixed(2)} ${currency}`;
 
@@ -43,6 +49,7 @@ export function AccommodationPicker({ idPrefix, offer, value, onChange, others, 
 
   const toggle = (checked: boolean) => {
     if (!checked) return onChange(undefined);
+    if (sharing) onRoommateChange?.(undefined);
     onChange({ hotelId: offer[0]?.id ?? "", rateId: "", checkIn: "", checkOut: "", secondGuestName: "", countryCode: "HR" });
   };
   const patch = (p: Partial<AccSelection>) => value && onChange({ ...value, ...p });
@@ -68,6 +75,39 @@ export function AccommodationPicker({ idPrefix, offer, value, onChange, others, 
         />
         {L("Želim rezervirati smještaj", "I want to book accommodation")}
       </label>
+
+      {roommateEnabled && (
+        <div className="mt-3">
+          <label className="flex cursor-pointer items-start gap-3 text-sm text-foreground">
+            <input
+              type="checkbox"
+              checked={sharing}
+              onChange={(e) => {
+                if (e.target.checked && value) onChange(undefined);
+                onRoommateChange?.(e.target.checked ? "" : undefined);
+              }}
+              className="mt-0.5 h-4 w-4 rounded border-input text-primary accent-primary"
+            />
+            {L(
+              "Dijelim sobu koju je druga osoba već rezervirala i platila",
+              "I share a room that another person has already booked and paid",
+            )}
+          </label>
+          {sharing && (
+            <div className="mt-3 sm:max-w-sm">
+              <Label htmlFor={`${idPrefix}-roommate`} className="text-xs">
+                {L("Ime i prezime osobe s kojom dijelite sobu", "First and last name of your roommate")} *
+              </Label>
+              <Input
+                id={`${idPrefix}-roommate`}
+                value={roommateName ?? ""}
+                maxLength={200}
+                onChange={(e) => onRoommateChange?.(e.target.value)}
+              />
+            </div>
+          )}
+        </div>
+      )}
 
       {value && (
         <div className="mt-4 space-y-4">

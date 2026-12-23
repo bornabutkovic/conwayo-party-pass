@@ -8,7 +8,7 @@ import { toast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/useLanguage";
 import { ConvwayoHeader } from "@/components/ConvwayoHeader";
 import type { Event, TicketTier } from "@/hooks/useEvent";
-import { getCustomAttendeeFields, validateAttendeeFieldValue, buildAttendeePayload, type FieldError } from "@/lib/attendeeFields";
+import { getCustomAttendeeFields, visibleAttendeeFields, validateAttendeeFieldValue, buildAttendeePayload, type FieldError } from "@/lib/attendeeFields";
 import { AttendeeExtraFieldInput } from "@/components/event/AttendeeExtraFieldInput";
 
 type FieldKey = "first_name" | "last_name" | "email" | "phone" | "oib" | "institution" | "specialty";
@@ -61,6 +61,10 @@ export function SimpleFreeRegistrationForm({ event, tier }: Props) {
   const [success, setSuccess] = useState(false);
 
   const setField = (key: string, v: string) => setValues((p) => ({ ...p, [key]: v }));
+  const [uploadingCount, setUploadingCount] = useState(0);
+  // Conditional custom fields apply only while their condition holds (another answer, or this ticket tier).
+  const customValues = Object.fromEntries(customFields.map((f) => [f.key, values[`custom:${f.key}`] ?? ""]));
+  const shownCustomFields = visibleAttendeeFields(customFields, customValues, tier.id);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,7 +77,7 @@ export function SimpleFreeRegistrationForm({ event, tier }: Props) {
     }
     if (customFields.length > 0) {
       const errs: Record<string, FieldError> = {};
-      for (const f of customFields) {
+      for (const f of shownCustomFields) {
         const err = validateAttendeeFieldValue(f, values[`custom:${f.key}`]);
         if (err) errs[f.key] = err;
       }
@@ -82,6 +86,10 @@ export function SimpleFreeRegistrationForm({ event, tier }: Props) {
         toast({ title: L("Provjerite označena polja", "Please check the highlighted fields"), variant: "destructive" });
         return;
       }
+    }
+    if (uploadingCount > 0) {
+      toast({ title: L("Pričekajte da se dokument učita.", "Please wait for the document to finish uploading."), variant: "destructive" });
+      return;
     }
     if ((event as any).custom_consent_text && !consentChecked) {
       toast({ title: L("Morate prihvatiti uvjete prije prijave", "You must accept the terms before registering"), variant: "destructive" });
@@ -116,10 +124,7 @@ export function SimpleFreeRegistrationForm({ event, tier }: Props) {
               specialty: values.specialty || null,
               ...(customFields.length > 0
                 ? {
-                    custom_fields: buildAttendeePayload(
-                      Object.fromEntries(customFields.map((f) => [f.key, values[`custom:${f.key}`] ?? ""])),
-                      customFields,
-                    ).custom_fields,
+                    custom_fields: buildAttendeePayload(customValues, shownCustomFields).custom_fields,
                   }
                 : {}),
               services: [],
@@ -210,7 +215,7 @@ export function SimpleFreeRegistrationForm({ event, tier }: Props) {
                 </div>
               );
             })}
-            {customFields.map((f) => (
+            {shownCustomFields.map((f) => (
               <div key={f.key} className="sm:col-span-2">
                 <AttendeeExtraFieldInput
                   id={`custom-${f.key}`}
@@ -222,6 +227,8 @@ export function SimpleFreeRegistrationForm({ event, tier }: Props) {
                   }}
                   lang={displayLang}
                   error={customErrors[f.key]}
+                  eventId={event.id}
+                  onUploadingChange={(up) => setUploadingCount((c) => Math.max(0, c + (up ? 1 : -1)))}
                 />
               </div>
             ))}
@@ -236,7 +243,7 @@ export function SimpleFreeRegistrationForm({ event, tier }: Props) {
             </div>
           )}
 
-          <Button type="submit" size="lg" className="w-full text-lg" disabled={submitting || (!!(event as any).custom_consent_text && !consentChecked)}>
+          <Button type="submit" size="lg" className="w-full text-lg" disabled={submitting || uploadingCount > 0 || (!!(event as any).custom_consent_text && !consentChecked)}>
             {submitting ? L("Slanje...", "Submitting...") : L("Pošalji", "Submit")}
           </Button>
         </form>

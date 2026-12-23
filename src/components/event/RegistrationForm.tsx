@@ -14,7 +14,7 @@ import { toast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/useLanguage";
 import type { Event, TicketTier } from "@/hooks/useEvent";
 import type { Enums } from "@/integrations/supabase/types";
-import { getCustomAttendeeFields, validateAttendeeFieldValue, buildAttendeePayload, type FieldError } from "@/lib/attendeeFields";
+import { getCustomAttendeeFields, visibleAttendeeFields, validateAttendeeFieldValue, buildAttendeePayload, type FieldError } from "@/lib/attendeeFields";
 import { AttendeeExtraFieldInput } from "@/components/event/AttendeeExtraFieldInput";
 
 type AttendeeFieldKey =
@@ -91,6 +91,7 @@ export function RegistrationForm({ event, tiers }: RegistrationFormProps) {
   const customFields = useMemo(() => getCustomAttendeeFields(event as any), [event]);
   const [customValues, setCustomValues] = useState<Record<string, string>>({});
   const [customErrors, setCustomErrors] = useState<Record<string, FieldError>>({});
+  const [uploadingCount, setUploadingCount] = useState(0);
 
   const fields = useMemo<AttendeeFieldKey[]>(() => {
     const configured = (event.required_attendee_fields ?? []).filter(
@@ -100,6 +101,8 @@ export function RegistrationForm({ event, tiers }: RegistrationFormProps) {
   }, [event.required_attendee_fields]);
 
   const selectedTier = tiers.find((t) => t.id === selectedTierId);
+  // Conditional custom fields apply only while their condition holds (another answer, or the chosen tier).
+  const shownCustomFields = visibleAttendeeFields(customFields, customValues, selectedTierId);
   const needsBilling = !!selectedTier && Number(selectedTier.price) > 0;
 
   const schema = useMemo(() => {
@@ -159,7 +162,7 @@ export function RegistrationForm({ event, tiers }: RegistrationFormProps) {
 
     if (customFields.length > 0) {
       const errs: Record<string, FieldError> = {};
-      for (const f of customFields) {
+      for (const f of shownCustomFields) {
         const err = validateAttendeeFieldValue(f, customValues[f.key]);
         if (err) errs[f.key] = err;
       }
@@ -168,6 +171,11 @@ export function RegistrationForm({ event, tiers }: RegistrationFormProps) {
         toast({ title: L("Provjerite označena polja", "Please check the highlighted fields"), variant: "destructive" });
         return;
       }
+    }
+
+    if (uploadingCount > 0) {
+      toast({ title: L("Pričekajte da se dokument učita.", "Please wait for the document to finish uploading."), variant: "destructive" });
+      return;
     }
 
     const firstName = values.first_name ?? "";
@@ -197,7 +205,7 @@ export function RegistrationForm({ event, tiers }: RegistrationFormProps) {
           institution: values.institution || null,
           specialty: values.specialty || null,
           ...(customFields.length > 0
-            ? { custom_fields: buildAttendeePayload(customValues, customFields).custom_fields }
+            ? { custom_fields: buildAttendeePayload(customValues, shownCustomFields).custom_fields }
             : {}),
           payment_status: "paid",
           status: "approved",
@@ -322,7 +330,7 @@ export function RegistrationForm({ event, tiers }: RegistrationFormProps) {
                   </div>
                 );
               })}
-              {customFields.map((f) => (
+              {shownCustomFields.map((f) => (
                 <div key={f.key} className="sm:col-span-2">
                   <AttendeeExtraFieldInput
                     id={`custom-${f.key}`}
@@ -334,6 +342,8 @@ export function RegistrationForm({ event, tiers }: RegistrationFormProps) {
                     }}
                     lang={displayLang}
                     error={customErrors[f.key]}
+                    eventId={event.id}
+                    onUploadingChange={(up) => setUploadingCount((c) => Math.max(0, c + (up ? 1 : -1)))}
                   />
                 </div>
               ))}
@@ -415,7 +425,7 @@ export function RegistrationForm({ event, tiers }: RegistrationFormProps) {
             type="submit"
             size="lg"
             className="relative w-full text-lg"
-            disabled={submitting || !selectedTierId || (!!event.custom_consent_text && !consentChecked)}
+            disabled={submitting || uploadingCount > 0 || !selectedTierId || (!!event.custom_consent_text && !consentChecked)}
           >
             {submitting && (
               <span className="absolute inset-0 flex items-center justify-center">

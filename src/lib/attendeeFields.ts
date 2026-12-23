@@ -3,7 +3,11 @@
 // events.attendee_field_defs (custom fields). The create-order edge function
 // mirrors these rules server-side.
 
-export type AttendeeFieldType = "text" | "select" | "phone" | "email" | "oib";
+export type AttendeeFieldType = "text" | "select" | "phone" | "email" | "oib" | "file";
+
+/** Condition under which a custom field is shown: another field's value, or the attendee's ticket tier. */
+export type AttendeeFieldShowIf = { key: string; equals: string } | { tier_ids: string[] };
+export type AttendeeFieldNote = { equals: string; hr: string; en: string };
 
 export interface AttendeeField {
   key: string;
@@ -12,12 +16,68 @@ export interface AttendeeField {
   required: boolean;
   options?: string[];
   predefined: boolean;
+  /** Only custom fields: render, validate and save the field only while this holds. */
+  showIf?: AttendeeFieldShowIf;
+  /** Only custom fields: text shown under the field while its value equals `equals`. */
+  notes?: AttendeeFieldNote[];
 }
 
 export type FieldError = { hr: string; en: string };
 
 const CORE_KEYS = ["first_name", "last_name", "email"];
-const FIELD_TYPES: AttendeeFieldType[] = ["text", "select", "phone", "email", "oib"];
+const FIELD_TYPES: AttendeeFieldType[] = ["text", "select", "phone", "email", "oib", "file"];
+
+// ── Uploaded documents (type "file") ──
+export const REGISTRATION_FILES_BUCKET = "registration-files";
+export const REGISTRATION_FILE_MAX_BYTES = 5 * 1024 * 1024;
+const FILE_EXT_BY_MIME: Record<string, string> = { "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png" };
+const FILE_PATH_RE = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(pdf|jpg|jpeg|png)$/;
+
+/** Extension to store an upload under, or null when the file type is not accepted. */
+export function registrationFileExtension(file: { name: string; type: string }): string | null {
+  const byMime = FILE_EXT_BY_MIME[file.type];
+  if (byMime) return byMime;
+  const ext = file.type ? "" : (file.name.split(".").pop() ?? "").toLowerCase();
+  return ["pdf", "jpg", "jpeg", "png"].includes(ext) ? ext : null;
+}
+
+/** Why a chosen file cannot be uploaded, or null when it can. */
+export function registrationFileError(file: { name: string; type: string; size: number }): FieldError | null {
+  if (!registrationFileExtension(file)) {
+    return { hr: "Dopušteni su samo PDF, JPG i PNG dokumenti.", en: "Only PDF, JPG and PNG documents are allowed." };
+  }
+  if (file.size > REGISTRATION_FILE_MAX_BYTES) {
+    return { hr: "Dokument je prevelik. Najveća dopuštena veličina je 5 MB.", en: "The document is too large. The maximum size is 5 MB." };
+  }
+  return null;
+}
+
+function parseShowIf(raw: unknown): AttendeeFieldShowIf | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const s = raw as Record<string, unknown>;
+  if (Array.isArray(s.tier_ids)) {
+    const ids = s.tier_ids.filter((t): t is string => typeof t === "string" && !!t.trim()).map((t) => t.trim());
+    return ids.length > 0 ? { tier_ids: ids } : undefined;
+  }
+  const key = typeof s.key === "string" ? s.key.trim() : "";
+  if (!key || !["string", "number", "boolean"].includes(typeof s.equals)) return undefined;
+  return { key, equals: String(s.equals).trim() };
+}
+
+function parseNotes(raw: unknown): AttendeeFieldNote[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const out: AttendeeFieldNote[] = [];
+  for (const n of raw) {
+    if (!n || typeof n !== "object") continue;
+    const r = n as Record<string, unknown>;
+    if (!["string", "number", "boolean"].includes(typeof r.equals)) continue;
+    const hr = typeof r.hr === "string" ? r.hr.trim() : "";
+    const en = typeof r.en === "string" ? r.en.trim() : "";
+    if (!hr && !en) continue;
+    out.push({ equals: String(r.equals).trim(), hr: hr || en, en: en || hr });
+  }
+  return out.length > 0 ? out : undefined;
+}
 
 export const PREDEFINED_ATTENDEE_FIELDS: Record<
   "phone" | "oib" | "specialty" | "institution",
@@ -76,7 +136,13 @@ export function getCustomAttendeeFields(event: EventLike): AttendeeField[] {
       if (options.length === 0) continue;
     }
     seen.add(key);
-    out.push({ key, label: { hr: hr || en, en: en || hr }, type, required: d.required === true, options, predefined: false });
+    const showIf = parseShowIf(d.show_if);
+    const notes = parseNotes(d.notes);
+    out.push({
+      key, label: { hr: hr || en, en: en || hr }, type, required: d.required === true, options, predefined: false,
+      ...(showIf ? { showIf } : {}),
+      ...(notes ? { notes } : {}),
+    });
   }
   return out;
 }
@@ -94,6 +160,43 @@ export function getExtraAttendeeFields(event: EventLike): AttendeeField[] {
   return [...predefined, ...getCustomAttendeeFields(event)];
 }
 
+/**
+ * Fields that apply to one attendee: a field with a condition is kept only while the condition holds
+ * (the other field is itself shown and has the expected value, or the attendee has one of the ticket tiers).
+ */
+export function visibleAttendeeFields(
+  fields: AttendeeField[],
+  values: Record<string, string> | null | undefined,
+  tierIds: string | Array<string | null | undefined> | null | undefined,
+): AttendeeField[] {
+  const tiers = (Array.isArray(tierIds) ? tierIds : [tierIds]).filter((t): t is string => !!t);
+  const byKey = new Map(fields.map((f) => [f.key, f]));
+  const memo = new Map<string, boolean>();
+  const shown = (f: AttendeeField, trail: string[]): boolean => {
+    if (!f.showIf) return true;
+    if (memo.has(f.key)) return memo.get(f.key)!;
+    let ok: boolean;
+    if ("tier_ids" in f.showIf) {
+      ok = f.showIf.tier_ids.some((t) => tiers.includes(t));
+    } else {
+      const other = byKey.get(f.showIf.key);
+      ok = !!other && !trail.includes(other.key) && shown(other, [...trail, f.key])
+        && (values?.[other.key] ?? "").trim() === f.showIf.equals;
+    }
+    memo.set(f.key, ok);
+    return ok;
+  };
+  return fields.filter((f) => shown(f, []));
+}
+
+/** Note to show under a field for its current value, or null. */
+export function attendeeFieldNote(field: AttendeeField, value: string | null | undefined, lang: "hr" | "en"): string | null {
+  const v = (value ?? "").trim();
+  if (!v || !field.notes) return null;
+  const note = field.notes.find((n) => n.equals === v);
+  return note ? note[lang] || note.hr : null;
+}
+
 const EMAIL_RE = /^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/;
 const PHONE_RE = /^[\d+ ]{6,20}$/;
 
@@ -108,6 +211,8 @@ export function validateAttendeeFieldValue(field: AttendeeField, value: string |
       return EMAIL_RE.test(v) ? null : { hr: "Neispravan e-mail", en: "Invalid email" };
     case "phone":
       return PHONE_RE.test(v) && /\d/.test(v) ? null : { hr: "Neispravan broj telefona", en: "Invalid phone number" };
+    case "file":
+      return FILE_PATH_RE.test(v) ? null : { hr: "Dokument nije ispravno učitan. Učitajte ga ponovno.", en: "The document was not uploaded correctly. Please upload it again." };
     case "select":
       return (field.options ?? []).includes(v) ? null : { hr: "Odaberite jednu od ponuđenih opcija", en: "Choose one of the options" };
     default:

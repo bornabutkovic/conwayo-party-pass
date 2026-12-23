@@ -38,6 +38,10 @@ interface OrderConfirmationProps {
   discountAmount?: number;
   isPaid?: boolean;
   freeMessage?: string;
+  /** Extra note shown under the header (e.g. a separate accommodation quote will follow). */
+  notice?: string;
+  /** Nothing to pay now: the registration waits for the organizer's confirmation. */
+  pendingConfirmation?: { title: string; message: string; badge: string };
 }
 
 export function OrderConfirmation({
@@ -60,6 +64,8 @@ export function OrderConfirmation({
   discountAmount,
   isPaid,
   freeMessage,
+  notice,
+  pendingConfirmation,
 }: OrderConfirmationProps) {
   const navigate = useNavigate();
 
@@ -89,15 +95,22 @@ export function OrderConfirmation({
             <CheckCircle2 className="h-8 w-8 text-primary" />
           </div>
           <h1 className="text-2xl font-bold text-foreground mb-1">
-            {isInvoice ? "Invoice Request Received!" : "Registration Confirmed!"}
+            {pendingConfirmation ? pendingConfirmation.title : isInvoice ? "Invoice Request Received!" : "Registration Confirmed!"}
           </h1>
           <p className="text-muted-foreground">
-            {freeMessage
+            {pendingConfirmation
+              ? pendingConfirmation.message
+              : freeMessage
               ? freeMessage
               : isInvoice
               ? "A payment instruction will be sent to your email."
               : "Complete your payment to activate your tickets."}
           </p>
+          {notice && (
+            <p className="mx-auto mt-4 max-w-xl rounded-lg border border-primary/20 bg-primary/5 px-4 py-3 text-sm text-foreground">
+              {notice}
+            </p>
+          )}
         </div>
 
         {/* Event Info Card */}
@@ -193,7 +206,7 @@ export function OrderConfirmation({
                         </div>
                         {!isInvoice && !isPaid && (
                           <p className="text-[10px] text-muted-foreground text-center mt-1">
-                            Pending payment
+                            {pendingConfirmation ? pendingConfirmation.badge : "Pending payment"}
                           </p>
                         )}
                       </div>
