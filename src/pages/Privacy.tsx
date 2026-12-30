@@ -1,7 +1,7 @@
 import { useLanguage } from "@/hooks/useLanguage";
 import { ConvwayoHeader } from "@/components/ConvwayoHeader";
 
-const LAST_UPDATED = { hr: "Zadnja izmjena: 20.12.2026.", en: "Last updated: 20.12.2026." };
+const LAST_UPDATED = { hr: "Zadnja izmjena: 30.12.2026.", en: "Last updated: 30.12.2026." };
 
 const content = {
   hr: {
@@ -17,6 +17,7 @@ const content = {
           "Podaci vezani uz plaćanje: podatke o karticama ne pohranjujemo — obrada ide preko pružatelja platnih usluga (npr. Stripe)",
           "Podaci koje prikupljamo automatski: IP adresa, podaci o uređaju i pregledniku",
           "Podaci dobiveni od Organizatora: podaci o prijavi na događaj, status sudjelovanja, posebni podaci vezani uz event (ako ih Organizator traži)",
+          "Predaja sažetaka i prezentacija: naslov, autori i ustanove, tekst sažetka, ime i email izlagača ili predavača te datoteka prezentacije",
           "Podaci koje prikupljamo ovise o događaju: organizator događaja određuje koja se polja traže pri prijavi (npr. OIB, specijalizacija, ustanova ili dodatna polja specifična za događaj)",
           "Prikupljamo samo podatke potrebne za tu svrhu (smanjenje količine podataka)",
           "Putem AI kanala (WhatsApp, glasovni agent) ne prikupljamo podatke o zdravlju",
@@ -59,6 +60,7 @@ const content = {
         p: "Podatke dijelimo samo kada je potrebno:",
         items: [
           "Organizator i suorganizatori događaja – organizator događaja na koji se prijavljujete te tvrtke koje su navedene kao suorganizatori tog događaja imaju uvid u podatke o prijavi (ime i prezime, kontakt podaci, odabrana kotizacija i usluge, status plaćanja i podaci za račun) u svrhu organizacije i provedbe događaja. Suorganizatori imaju pristup isključivo podacima o događaju koji suorganiziraju, na temelju ugovora s Pentom kojim je uređena obrada osobnih podataka.",
+          "Sažetke i prezentacije vide organizator i suorganizatori događaja radi pripreme programa",
           "Pružatelji IT infrastrukture — Supabase (baza podataka, EU – Frankfurt), Lovable (hosting web aplikacije)",
           "Automatizacija procesa — n8n (EU – Frankfurt)",
           "Platni procesori — Stripe (SAD, SCC)",
@@ -77,6 +79,7 @@ const content = {
         items: [
           "Podaci za izdavanje računa i transakcijski podaci: 11 godina (Zakon o računovodstvu)",
           "Podaci sudionika i povijest WhatsApp razgovora: 2 godine nakon završetka događaja, nakon čega se anonimiziraju ili brišu",
+          "Sažeci i prezentacije: 2 godine nakon završetka događaja, zatim se brišu ili anonimiziraju",
           "Korisnički računi: dok je račun aktivan + max. 2 godine neaktivnosti",
           "Metadata glasovnih poziva (Retell AI): 30 dana",
           "Audio snimke i transkripti: ne pohranjuju se (Basic Attributes Only)",
@@ -102,6 +105,7 @@ const content = {
           "Payment data: we do not store card details — processing is handled by payment service providers (e.g. Stripe)",
           "Data collected automatically: IP address, device and browser data",
           "Data received from Organisers: event registration data, participation status, event-specific data (if requested by the Organiser)",
+          "Abstract and presentation submission: title, authors and affiliations, abstract text, name and email of the presenter or speaker, and the presentation file",
           "The data we collect depends on the event: the event organiser decides which fields are requested at registration (e.g. OIB/personal ID number, specialty, institution, or additional event-specific fields)",
           "We collect only the data necessary for that purpose (data minimisation)",
           "Through AI channels (WhatsApp, voice agent) we do not collect health data",
@@ -144,6 +148,7 @@ const content = {
         p: "We share data only when necessary:",
         items: [
           "Event organizer and co-organizers – the organizer of the event you register for and the companies listed as co-organizers of that event can view registration data (name, contact details, selected fee and services, payment status and invoicing details) for the purpose of organizing and running the event. Co-organizers can access only the data of the event they co-organize, under an agreement with Penta that governs the processing of personal data.",
+          "Abstracts and presentations are visible to the event organiser and co-organisers for preparing the programme",
           "IT infrastructure providers — Supabase (database, EU – Frankfurt), Lovable (web application hosting)",
           "Process automation — n8n (EU – Frankfurt)",
           "Payment processors — Stripe (USA, SCC)",
@@ -162,6 +167,7 @@ const content = {
         items: [
           "Invoicing and transaction data: 11 years (Croatian Accounting Act)",
           "Participant data and WhatsApp conversation history: 2 years after the event ends, then anonymised or deleted",
+          "Abstracts and presentations: 2 years after the event ends, then deleted or anonymised",
           "User accounts: while active + max. 2 years of inactivity",
           "Voice call metadata (Retell AI): 30 days",
           "Audio recordings and transcripts: not stored (Basic Attributes Only)",
