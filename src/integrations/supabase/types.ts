@@ -4822,6 +4822,13 @@ export type Database = {
       }
       program_can_manage: { Args: { p_event_id: string }; Returns: boolean }
       program_can_view: { Args: { p_event_id: string }; Returns: boolean }
+      program_talk_links: {
+        Args: { p_event_id: string }
+        Returns: {
+          talk_id: string
+          upload_token: string
+        }[]
+      }
       record_bc_quote_history: {
         Args: { p_old_quote_number: string; p_order_id: string }
         Returns: undefined
