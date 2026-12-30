@@ -14,6 +14,64 @@ export type Database = {
   }
   public: {
     Tables: {
+      abstracts: {
+        Row: {
+          authors: string
+          body: string
+          created_at: string
+          event_id: string
+          id: string
+          presentation_type: string
+          presenter_email: string
+          presenter_name: string
+          privacy_accepted_at: string
+          status: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          authors: string
+          body: string
+          created_at?: string
+          event_id: string
+          id?: string
+          presentation_type?: string
+          presenter_email: string
+          presenter_name: string
+          privacy_accepted_at?: string
+          status?: string
+          title: string
+        }
+        Update: {
+          authors?: string
+          body?: string
+          created_at?: string
+          event_id?: string
+          id?: string
+          presentation_type?: string
+          presenter_email?: string
+          presenter_name?: string
+          privacy_accepted_at?: string
+          status?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "abstracts_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "abstracts_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "view_events_full"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       acc_bookings: {
         Row: {
           attendee_id: string
@@ -2725,6 +2783,167 @@ export type Database = {
           },
         ]
       }
+      program_sessions: {
+        Row: {
+          ends_at: string | null
+          event_id: string
+          id: string
+          room: string | null
+          starts_at: string | null
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          ends_at?: string | null
+          event_id: string
+          id?: string
+          room?: string | null
+          starts_at?: string | null
+          title: string
+        }
+        Update: {
+          ends_at?: string | null
+          event_id?: string
+          id?: string
+          room?: string | null
+          starts_at?: string | null
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "program_sessions_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "program_sessions_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "view_events_full"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      program_settings: {
+        Row: {
+          abstract_max_chars: number
+          abstracts_deadline: string | null
+          abstracts_open: boolean
+          event_id: string
+          uploads_deadline: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          abstract_max_chars?: number
+          abstracts_deadline?: string | null
+          abstracts_open?: boolean
+          event_id: string
+          uploads_deadline?: string | null
+        }
+        Update: {
+          abstract_max_chars?: number
+          abstracts_deadline?: string | null
+          abstracts_open?: boolean
+          event_id?: string
+          uploads_deadline?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "program_settings_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: true
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "program_settings_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: true
+            referencedRelation: "view_events_full"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      program_talks: {
+        Row: {
+          abstract_id: string | null
+          event_id: string
+          file_name: string | null
+          file_path: string | null
+          file_size: number | null
+          id: string
+          session_id: string | null
+          speaker_email: string | null
+          speaker_name: string
+          starts_at: string | null
+          title: string
+          upload_token: string
+          uploaded_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          abstract_id?: string | null
+          event_id: string
+          file_name?: string | null
+          file_path?: string | null
+          file_size?: number | null
+          id?: string
+          session_id?: string | null
+          speaker_email?: string | null
+          speaker_name: string
+          starts_at?: string | null
+          title: string
+          upload_token?: string
+          uploaded_at?: string | null
+        }
+        Update: {
+          abstract_id?: string | null
+          event_id?: string
+          file_name?: string | null
+          file_path?: string | null
+          file_size?: number | null
+          id?: string
+          session_id?: string | null
+          speaker_email?: string | null
+          speaker_name?: string
+          starts_at?: string | null
+          title?: string
+          upload_token?: string
+          uploaded_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "program_talks_abstract_id_event_id_fkey"
+            columns: ["abstract_id", "event_id"]
+            isOneToOne: false
+            referencedRelation: "abstracts"
+            referencedColumns: ["id", "event_id"]
+          },
+          {
+            foreignKeyName: "program_talks_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "program_talks_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "view_events_full"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "program_talks_session_id_event_id_fkey"
+            columns: ["session_id", "event_id"]
+            isOneToOne: false
+            referencedRelation: "program_sessions"
+            referencedColumns: ["id", "event_id"]
+          },
+        ]
+      }
       refunds: {
         Row: {
           amount: number
@@ -4124,6 +4343,10 @@ export type Database = {
         Args: { p_code: string; p_event_id: string }
         Returns: Json
       }
+      acc_link_roommate: {
+        Args: { p_booking_id: string; p_claim_id: string }
+        Returns: Json
+      }
       acc_public_offer: { Args: { p_event_id: string }; Returns: Json }
       acc_reserve: {
         Args: {
@@ -4597,6 +4820,8 @@ export type Database = {
         }
         Returns: Json
       }
+      program_can_manage: { Args: { p_event_id: string }; Returns: boolean }
+      program_can_view: { Args: { p_event_id: string }; Returns: boolean }
       record_bc_quote_history: {
         Args: { p_old_quote_number: string; p_order_id: string }
         Returns: undefined
