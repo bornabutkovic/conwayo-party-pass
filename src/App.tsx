@@ -22,6 +22,8 @@ import Terms from "./pages/Terms";
 import DataRetention from "./pages/DataRetention";
 import NotFound from "./pages/NotFound";
 import SetPassword from "./pages/SetPassword";
+import EventAbstract from "./pages/EventAbstract";
+import TalkUpload from "./pages/TalkUpload";
 
 const queryClient = new QueryClient();
 
@@ -52,6 +54,8 @@ const App = () => (
                 <Route path="/event/az-ususret-novoj-eri-testiranja-biomarkera-u-mnsclc/voice-free" element={<EventVoiceFree />} />
                 <Route path="/event/:slug/voice" element={<EventVoice />} />
                 <Route path="/event/:slug/dashboard" element={<EventDashboard />} />
+                <Route path="/event/:slug/abstract" element={<EventAbstract />} />
+                <Route path="/talk/:token" element={<TalkUpload />} />
                 <Route path="/ticket/:attendeeId" element={<TicketPage />} />
                 <Route path="/my-tickets" element={<MyTickets />} />
                 <Route path="/privacy" element={<Privacy />} />
