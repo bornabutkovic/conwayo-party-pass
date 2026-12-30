@@ -61,6 +61,7 @@ const content = {
         items: [
           "Organizator i suorganizatori događaja – organizator događaja na koji se prijavljujete te tvrtke koje su navedene kao suorganizatori tog događaja imaju uvid u podatke o prijavi (ime i prezime, kontakt podaci, odabrana kotizacija i usluge, status plaćanja i podaci za račun) u svrhu organizacije i provedbe događaja. Suorganizatori imaju pristup isključivo podacima o događaju koji suorganiziraju, na temelju ugovora s Pentom kojim je uređena obrada osobnih podataka.",
           "Sažetke i prezentacije vide organizator i suorganizatori događaja radi pripreme programa",
+          "Ako događaj ima recenziju, dodijeljeni recenzenti vide naslov i tekst sažetka bez imena autora. Organizator za recenzente unosi ime i email, a sustav čuva njihove ocjene i komentare",
           "Pružatelji IT infrastrukture — Supabase (baza podataka, EU – Frankfurt), Lovable (hosting web aplikacije)",
           "Automatizacija procesa — n8n (EU – Frankfurt)",
           "Platni procesori — Stripe (SAD, SCC)",
@@ -149,6 +150,7 @@ const content = {
         items: [
           "Event organizer and co-organizers – the organizer of the event you register for and the companies listed as co-organizers of that event can view registration data (name, contact details, selected fee and services, payment status and invoicing details) for the purpose of organizing and running the event. Co-organizers can access only the data of the event they co-organize, under an agreement with Penta that governs the processing of personal data.",
           "Abstracts and presentations are visible to the event organiser and co-organisers for preparing the programme",
+          "If the event uses peer review, the assigned reviewers see the title and text of the abstract without author names. The organiser enters the reviewer's name and email, and the system stores their scores and comments",
           "IT infrastructure providers — Supabase (database, EU – Frankfurt), Lovable (web application hosting)",
           "Process automation — n8n (EU – Frankfurt)",
           "Payment processors — Stripe (USA, SCC)",

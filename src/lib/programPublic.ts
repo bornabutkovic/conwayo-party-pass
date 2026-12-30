@@ -13,7 +13,51 @@ export interface AbstractInfo {
   event_name: string;
   max_chars: number;
   deadline: string | null;
+  types?: AbstractTypeConfig[];
+  blind_review?: boolean;
+  sections?: AbstractSection[];
 }
+
+export interface AbstractTypeConfig {
+  key: string;
+  limit: number;
+  unit: "words" | "chars";
+}
+
+export interface AbstractSection {
+  name: string;
+  topics: string[];
+}
+
+/** Abstract types and the headings of their parts. Keys match the "program-public" function. */
+export const ABSTRACT_TYPES: Record<string, { hr: string; en: string; parts: { hr: string; en: string }[] }> = {
+  standard: { hr: "Sažetak u jednom polju", en: "Single-field abstract", parts: [{ hr: "Tekst sažetka", en: "Abstract text" }] },
+  imrad: {
+    hr: "Znanstveni rad",
+    en: "Research abstract",
+    parts: [
+      { hr: "Uvod", en: "Background" },
+      { hr: "Metode", en: "Methods" },
+      { hr: "Rezultati", en: "Results" },
+      { hr: "Zaključak", en: "Conclusion" },
+    ],
+  },
+  case: {
+    hr: "Prikaz slučaja",
+    en: "Case report",
+    parts: [
+      { hr: "Uvod", en: "Background" },
+      { hr: "Prikaz slučaja", en: "Case" },
+      { hr: "Zaključak", en: "Conclusion" },
+    ],
+  },
+  invited: { hr: "Pozvano predavanje", en: "Invited lecture", parts: [{ hr: "Tekst sažetka", en: "Abstract text" }] },
+};
+
+export const countWords = (s: string) => (s.trim() ? s.trim().split(/\s+/).length : 0);
+
+export const abstractSize = (parts: string[], unit: AbstractTypeConfig["unit"]) =>
+  parts.reduce((n, p) => n + (unit === "words" ? countWords(p) : p.trim().length), 0);
 
 export interface TalkInfo {
   event_name: string;
@@ -76,6 +120,11 @@ export interface AbstractSubmission {
   presenter_name: string;
   presenter_email: string;
   website: string;
+  abstract_type?: string;
+  parts?: string[];
+  section?: string;
+  topic?: string;
+  lang?: Lang;
 }
 
 export const submitAbstract = (s: AbstractSubmission) =>

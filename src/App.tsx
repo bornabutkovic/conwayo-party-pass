@@ -24,6 +24,7 @@ import NotFound from "./pages/NotFound";
 import SetPassword from "./pages/SetPassword";
 import EventAbstract from "./pages/EventAbstract";
 import TalkUpload from "./pages/TalkUpload";
+import ReviewAbstracts from "./pages/ReviewAbstracts";
 
 const queryClient = new QueryClient();
 
@@ -56,6 +57,7 @@ const App = () => (
                 <Route path="/event/:slug/dashboard" element={<EventDashboard />} />
                 <Route path="/event/:slug/abstract" element={<EventAbstract />} />
                 <Route path="/talk/:token" element={<TalkUpload />} />
+                <Route path="/review/:token" element={<ReviewAbstracts />} />
                 <Route path="/ticket/:attendeeId" element={<TicketPage />} />
                 <Route path="/my-tickets" element={<MyTickets />} />
                 <Route path="/privacy" element={<Privacy />} />

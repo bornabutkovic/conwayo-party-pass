@@ -15,8 +15,10 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   ABSTRACT_AUTHORS_MAX,
   ABSTRACT_TITLE_MAX,
+  ABSTRACT_TYPES,
   ProgramPublicError,
   abstractErrors,
+  abstractSize,
   formatProgramDate,
   getAbstractInfo,
   submitAbstract,
@@ -38,6 +40,15 @@ const copy = {
     authors: "Autori i ustanove",
     authorsHelp: "Navedite sve autore i njihove ustanove.",
     body: "Tekst sažetka",
+    abstractType: "Tip sažetka",
+    section: "Sekcija",
+    topic: "Tema",
+    choose: "Odaberite",
+    blind: "Recenzija je anonimna: u naslovu i tekstu sažetka ne navodite imena autora ni ustanove.",
+    required: "Ovo polje je obavezno.",
+    tooLong: "Sažetak je predug.",
+    words: "riječi",
+    chars: "znakova",
     type: "Način izlaganja",
     oral: "Usmeno izlaganje",
     poster: "Poster",
@@ -67,6 +78,15 @@ const copy = {
     authors: "Authors and institutions",
     authorsHelp: "List all authors and their institutions.",
     body: "Abstract text",
+    abstractType: "Abstract type",
+    section: "Section",
+    topic: "Topic",
+    choose: "Select",
+    blind: "Review is anonymous: do not mention author names or institutions in the title or abstract text.",
+    required: "This field is required.",
+    tooLong: "The abstract is too long.",
+    words: "words",
+    chars: "characters",
     type: "Presentation type",
     oral: "Oral presentation",
     poster: "Poster",
@@ -112,8 +132,38 @@ export default function EventAbstract() {
   const [showErrors, setShowErrors] = useState(false);
   const [done, setDone] = useState(false);
 
+  const [typeKey, setTypeKey] = useState("");
+  const [parts, setParts] = useState<string[]>([]);
+  const [sectionName, setSectionName] = useState("");
+  const [topic, setTopic] = useState("");
+
   const maxChars = info.data?.max_chars ?? 0;
-  const errors = abstractErrors(draft, maxChars, lang);
+  // Types, sections and topics appear only when the organiser has set them up.
+  const types = (info.data?.types ?? []).filter((t) => ABSTRACT_TYPES[t.key]);
+  const sections = info.data?.sections ?? [];
+  const typed = types.length > 0;
+  const typeCfg = types.find((t) => t.key === typeKey) ?? (types.length === 1 ? types[0] : undefined);
+  const typeDef = typeCfg ? ABSTRACT_TYPES[typeCfg.key] : undefined;
+  const values = typeDef ? typeDef.parts.map((_, i) => parts[i] ?? "") : [];
+  const size = typeCfg ? abstractSize(values, typeCfg.unit) : 0;
+  const tooBig = !!typeCfg && size > typeCfg.limit;
+  const section = sections.find((s) => s.name === sectionName);
+
+  // With typed abstracts the single text field is replaced, so its checks do not apply.
+  const errors: Partial<Record<AbstractField, string>> = abstractErrors(
+    typed ? { ...draft, body: "-" } : draft,
+    typed ? 1 : maxChars,
+    lang,
+  );
+  const extra = {
+    type: typed && !typeCfg ? c.required : undefined,
+    parts: values.map((v) => (v.trim() ? undefined : c.required)),
+    size: tooBig ? c.tooLong : undefined,
+    section: sections.length > 0 && !section ? c.required : undefined,
+    topic: section && section.topics.length > 0 && !section.topics.includes(topic) ? c.required : undefined,
+  };
+  const extraInvalid = !!(extra.type || extra.size || extra.section || extra.topic || extra.parts.some(Boolean));
+  const invalid = Object.keys(errors).length > 0 || extraInvalid;
   const err = (k: AbstractField) => (showErrors ? errors[k] : undefined);
   const set = <K extends keyof AbstractDraft>(k: K, v: AbstractDraft[K]) => setDraft((d) => ({ ...d, [k]: v }));
 
@@ -128,10 +178,17 @@ export default function EventAbstract() {
         presenter_name: draft.presenter_name.trim(),
         presenter_email: draft.presenter_email.trim(),
         website,
+        lang,
+        ...(typeCfg ? { abstract_type: typeCfg.key, parts: values } : {}),
+        ...(section ? { section: section.name, topic } : {}),
       }),
     onSuccess: () => {
       setDone(true);
       setDraft(EMPTY);
+      setTypeKey("");
+      setParts([]);
+      setSectionName("");
+      setTopic("");
       setShowErrors(false);
       window.scrollTo({ top: 0 });
     },
@@ -142,7 +199,7 @@ export default function EventAbstract() {
     if (submit.isPending) return;
     setShowErrors(true);
     submit.reset();
-    if (Object.keys(errors).length > 0) return;
+    if (invalid) return;
     submit.mutate();
   };
 
@@ -244,22 +301,100 @@ export default function EventAbstract() {
                     />
                   </div>
 
-                  <div>
-                    <Label htmlFor="abs_body">{c.body} *</Label>
-                    <Textarea
-                      id="abs_body"
-                      rows={12}
-                      value={draft.body}
-                      onChange={(e) => set("body", e.target.value)}
-                      aria-invalid={over || !!err("body")}
-                    />
-                    <FieldFoot
-                      error={over ? errors.body : err("body")}
-                      count={`${draft.body.length} / ${maxChars}`}
-                      countOver={over}
-                      countTestId="abstract-char-count"
-                    />
-                  </div>
+                  {sections.length > 0 && (
+                    <div className="grid gap-5 sm:grid-cols-2">
+                      <div>
+                        <Label htmlFor="abs_section">{c.section} *</Label>
+                        <NativeSelect
+                          id="abs_section"
+                          value={sectionName}
+                          placeholder={c.choose}
+                          options={sections.map((s) => [s.name, s.name])}
+                          onChange={(v) => { setSectionName(v); setTopic(""); }}
+                        />
+                        <FieldFoot error={showErrors ? extra.section : undefined} />
+                      </div>
+                      {section && section.topics.length > 0 && (
+                        <div>
+                          <Label htmlFor="abs_topic">{c.topic} *</Label>
+                          <NativeSelect
+                            id="abs_topic"
+                            value={topic}
+                            placeholder={c.choose}
+                            options={section.topics.map((t) => [t, t])}
+                            onChange={setTopic}
+                          />
+                          <FieldFoot error={showErrors ? extra.topic : undefined} />
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {types.length > 1 && (
+                    <div>
+                      <Label htmlFor="abs_kind">{c.abstractType} *</Label>
+                      <NativeSelect
+                        id="abs_kind"
+                        value={typeKey}
+                        placeholder={c.choose}
+                        options={types.map((t) => [t.key, ABSTRACT_TYPES[t.key][lang]])}
+                        onChange={setTypeKey}
+                      />
+                      <FieldFoot error={showErrors ? extra.type : undefined} />
+                    </div>
+                  )}
+
+                  {info.data.blind_review && (
+                    <Alert>
+                      <AlertDescription>{c.blind}</AlertDescription>
+                    </Alert>
+                  )}
+
+                  {typeCfg && typeDef && (
+                    <div className="space-y-4">
+                      {typeDef.parts.map((part, i) => (
+                        <div key={`${typeCfg.key}-${i}`}>
+                          <Label htmlFor={`abs_part_${i}`}>{part[lang]} *</Label>
+                          <Textarea
+                            id={`abs_part_${i}`}
+                            rows={typeDef.parts.length === 1 ? 12 : 5}
+                            value={values[i]}
+                            onChange={(e) => {
+                              const next = [...values];
+                              next[i] = e.target.value;
+                              setParts(next);
+                            }}
+                            aria-invalid={tooBig || (showErrors && !!extra.parts[i])}
+                          />
+                          <FieldFoot error={showErrors ? extra.parts[i] : undefined} />
+                        </div>
+                      ))}
+                      <FieldFoot
+                        error={extra.size}
+                        count={`${size} / ${typeCfg.limit} ${typeCfg.unit === "words" ? c.words : c.chars}`}
+                        countOver={tooBig}
+                      />
+                    </div>
+                  )}
+
+                  {!typed && (
+                    <div>
+                      <Label htmlFor="abs_body">{c.body} *</Label>
+                      <Textarea
+                        id="abs_body"
+                        rows={12}
+                        value={draft.body}
+                        onChange={(e) => set("body", e.target.value)}
+                        aria-invalid={over || !!err("body")}
+                      />
+                      <FieldFoot
+                        error={over ? errors.body : err("body")}
+                        count={`${draft.body.length} / ${maxChars}`}
+                        countOver={over}
+                        countTestId="abstract-char-count"
+                      />
+                    </div>
+                  )}
 
                   <div>
                     <Label id="abs_type_label">{c.type} *</Label>
@@ -343,7 +478,7 @@ export default function EventAbstract() {
                     <FieldFoot error={err("privacy")} />
                   </div>
 
-                  {(submitError || (showErrors && Object.keys(errors).length > 0)) && (
+                  {(submitError || (showErrors && invalid)) && (
                     <Alert variant="destructive">
                       <AlertDescription>{submitError ?? c.fixErrors}</AlertDescription>
                     </Alert>
@@ -364,6 +499,28 @@ export default function EventAbstract() {
         </div>
       </section>
     </div>
+  );
+}
+
+function NativeSelect(props: {
+  id: string;
+  value: string;
+  placeholder: string;
+  options: string[][];
+  onChange: (value: string) => void;
+}) {
+  return (
+    <select
+      id={props.id}
+      value={props.value}
+      onChange={(e) => props.onChange(e.target.value)}
+      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+    >
+      <option value="">{props.placeholder}</option>
+      {props.options.map(([value, label]) => (
+        <option key={value} value={value}>{label}</option>
+      ))}
+    </select>
   );
 }
 
