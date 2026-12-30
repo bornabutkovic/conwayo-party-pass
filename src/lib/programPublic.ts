@@ -3,7 +3,7 @@
 
 export const PROGRAM_FILES_BUCKET = "program-files";
 export const TALK_FILE_EXTENSIONS = ["pdf", "ppt", "pptx", "key"] as const;
-export const TALK_FILE_MAX_BYTES = 200 * 1024 * 1024;
+export const TALK_FILE_MAX_BYTES = 50 * 1024 * 1024;
 export const ABSTRACT_TITLE_MAX = 300;
 export const ABSTRACT_AUTHORS_MAX = 1000;
 
@@ -98,7 +98,7 @@ export function talkFileError(file: { name: string; size: number }, lang: Lang):
       : "Dopuštene su samo datoteke PDF, PPT, PPTX i KEY.";
   }
   if (file.size > TALK_FILE_MAX_BYTES) {
-    return lang === "en" ? "The file is larger than 200 MB." : "Datoteka je veća od 200 MB.";
+    return lang === "en" ? "The file is larger than 50 MB." : "Datoteka je veća od 50 MB.";
   }
   if (file.size <= 0) {
     return lang === "en" ? "The file is empty." : "Datoteka je prazna.";

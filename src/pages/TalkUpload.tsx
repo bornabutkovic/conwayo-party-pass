@@ -31,7 +31,8 @@ const copy = {
     lastFile: "Zadnja predana datoteka",
     uploadedAt: "Predano",
     noFile: "Još nije predana nijedna datoteka.",
-    allowed: "Dopušteno: PDF, PPT, PPTX, KEY, do 200 MB.",
+    allowed: "Dopušteno: PDF, PPT, PPTX, KEY, do 50 MB.",
+    largeFileNote: "Ako je datoteka veća, komprimirajte slike ili je spremite kao PDF.",
     choose: "Odaberi datoteku",
     replace: "Zamijeni datoteku",
     replaceNote: "Do isteka roka možete predati novu datoteku; ona zamjenjuje prethodnu.",
@@ -55,7 +56,8 @@ const copy = {
     lastFile: "Last uploaded file",
     uploadedAt: "Uploaded",
     noFile: "No file has been uploaded yet.",
-    allowed: "Allowed: PDF, PPT, PPTX, KEY, up to 200 MB.",
+    allowed: "Allowed: PDF, PPT, PPTX, KEY, up to 50 MB.",
+    largeFileNote: "If your file is larger, compress the images or save it as PDF.",
     choose: "Choose file",
     replace: "Replace file",
     replaceNote: "Until the deadline you can upload a new file; it replaces the previous one.",
@@ -245,6 +247,7 @@ export default function TalkUpload() {
                     <p className="text-xs text-muted-foreground">
                       {c.allowed} {data.file_name ? c.replaceNote : ""}
                     </p>
+                    <p className="text-xs text-muted-foreground">{c.largeFileNote}</p>
 
                     {upload.isPending && (
                       <div role="status" className="rounded-lg border border-border/60 p-3 text-sm">

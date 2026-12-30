@@ -4,18 +4,18 @@ import { talkFileError, abstractErrors, TALK_FILE_MAX_BYTES, type AbstractDraft 
 const MB = 1024 * 1024;
 
 describe("presentation upload rules", () => {
-  it("allows pdf, ppt, pptx and key up to 200 MB", () => {
+  it("allows pdf, ppt, pptx and key up to 50 MB", () => {
     for (const name of ["a.pdf", "a.ppt", "a.PPTX", "talk.final.key"]) {
       expect(talkFileError({ name, size: 5 * MB }, "hr")).toBeNull();
     }
-    expect(talkFileError({ name: "a.pdf", size: 200 * MB }, "hr")).toBeNull();
-    expect(TALK_FILE_MAX_BYTES).toBe(200 * MB);
+    expect(talkFileError({ name: "a.pdf", size: 50 * MB }, "hr")).toBeNull();
+    expect(TALK_FILE_MAX_BYTES).toBe(50 * MB);
   });
 
-  it("rejects other file types and files over 200 MB", () => {
+  it("rejects other file types and files over 50 MB", () => {
     expect(talkFileError({ name: "a.docx", size: MB }, "hr")).not.toBeNull();
     expect(talkFileError({ name: "pdf", size: MB }, "en")).not.toBeNull();
-    expect(talkFileError({ name: "a.pdf", size: 200 * MB + 1 }, "en")).not.toBeNull();
+    expect(talkFileError({ name: "a.pdf", size: 50 * MB + 1 }, "en")).not.toBeNull();
   });
 });
 
